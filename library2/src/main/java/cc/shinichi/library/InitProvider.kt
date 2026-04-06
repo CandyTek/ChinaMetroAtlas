@@ -12,6 +12,8 @@ import java.io.File
  * 作者: kirito
  * 描述: 初始化
  * 创建时间: 2024/11/27
+ * 
+ * 移除它，直接使用 GlobalContext.init(this)
  */
 class InitProvider : ContentProvider() {
 

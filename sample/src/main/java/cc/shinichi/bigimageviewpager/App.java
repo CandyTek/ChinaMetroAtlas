@@ -2,6 +2,8 @@ package cc.shinichi.bigimageviewpager;
 
 import android.app.Application;
 
+import cc.shinichi.library.GlobalContext;
+
 /**
  * @author 工藤
  * @email qinglingou@gmail.com
@@ -14,5 +16,6 @@ public class App extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        GlobalContext.init(this);
     }
 }

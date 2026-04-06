@@ -8,8 +8,8 @@ android {
 		applicationId "com.xiaoming.gzmetro"
 		minSdkVersion 21
 		targetSdkVersion 34
-		versionCode 4
-		versionName "1.4.20251027"
+		versionCode 5
+		versionName "1.5.20260406"
 		multiDexEnabled true
 	}
 	buildTypes {
@@ -67,4 +67,10 @@ dependencies {
 	//implementation "androidx.media3:media3-ui:1.4.1"
 	// library
 	// implementation 'com.github.SherlockGougou:BigImageViewPager:androidx-8.2.2'
+}
+
+android.applicationVariants.configureEach { variant ->
+	variant.outputs.configureEach {
+		outputFileName = "GuangZhouSubway.apk"
+	}
 }

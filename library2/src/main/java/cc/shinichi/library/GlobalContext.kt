@@ -12,11 +12,12 @@ import android.content.Context
 object GlobalContext {
     private var application: Application? = null
 
-    fun init(app: Application) {
-        if (application == null) {
-            application = app
-        }
-    }
+	@JvmStatic
+	fun init(app: Application) {
+		if (application == null) {
+			application = app
+		}
+	}
 
     fun getApplication(): Application {
         return application ?: throw IllegalStateException("Application is not initialized")
