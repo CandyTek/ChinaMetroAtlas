@@ -9,9 +9,6 @@ import android.graphics.BitmapFactory;
 import android.net.Uri;
 import android.text.TextUtils;
 
-import androidx.annotation.Keep;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import java.io.InputStream;
 import java.util.List;
@@ -32,14 +29,13 @@ public class SkiaImageDecoder implements ImageDecoder {
 
     private final Bitmap.Config bitmapConfig;
 
-    @Keep
     @SuppressWarnings("unused")
     public SkiaImageDecoder() {
         this(null);
     }
 
     @SuppressWarnings({"WeakerAccess", "SameParameterValue"})
-    public SkiaImageDecoder(@Nullable Bitmap.Config bitmapConfig) {
+    public SkiaImageDecoder(Bitmap.Config bitmapConfig) {
         Bitmap.Config globalBitmapConfig = SubsamplingScaleImageView.getPreferredBitmapConfig();
         if (bitmapConfig != null) {
             this.bitmapConfig = bitmapConfig;
@@ -51,8 +47,7 @@ public class SkiaImageDecoder implements ImageDecoder {
     }
 
     @Override
-    @NonNull
-    public Bitmap decode(Context context, @NonNull Uri uri) throws Exception {
+    public Bitmap decode(Context context, Uri uri) throws Exception {
         String uriString = uri.toString();
         BitmapFactory.Options options = new BitmapFactory.Options();
         Bitmap bitmap;

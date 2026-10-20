@@ -27,9 +27,6 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewParent;
 
-import androidx.annotation.AnyThread;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 import androidx.exifinterface.media.ExifInterface;
 
 import java.lang.ref.WeakReference;
@@ -44,7 +41,7 @@ import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 import cc.shinichi.library.R;
-import cc.shinichi.library.tool.common.SLog;
+import android.util.Log;
 import cc.shinichi.library.view.subsampling.decoder.CompatDecoderFactory;
 import cc.shinichi.library.view.subsampling.decoder.DecoderFactory;
 import cc.shinichi.library.view.subsampling.decoder.ImageDecoder;
@@ -363,7 +360,7 @@ public class SubsamplingScaleImageView extends View {
      *
      * @param imageSource Image source.
      */
-    public final void setImage(@NonNull ImageSource imageSource) {
+    public final void setImage(ImageSource imageSource) {
         setImage(imageSource, null, null);
     }
 
@@ -375,7 +372,7 @@ public class SubsamplingScaleImageView extends View {
      * @param imageSource Image source.
      * @param state       State to be restored. Nullable.
      */
-    public final void setImage(@NonNull ImageSource imageSource, ImageViewState state) {
+    public final void setImage(ImageSource imageSource, ImageViewState state) {
         setImage(imageSource, null, state);
     }
 
@@ -390,7 +387,7 @@ public class SubsamplingScaleImageView extends View {
      * @param imageSource   Image source. Dimensions must be declared.
      * @param previewSource Optional source for a preview image to be displayed and allow interaction while the full size image loads.
      */
-    public final void setImage(@NonNull ImageSource imageSource, ImageSource previewSource) {
+    public final void setImage(ImageSource imageSource, ImageSource previewSource) {
         setImage(imageSource, previewSource, null);
     }
 
@@ -408,7 +405,7 @@ public class SubsamplingScaleImageView extends View {
      * @param previewSource Optional source for a preview image to be displayed and allow interaction while the full size image loads.
      * @param state         State to be restored. Nullable.
      */
-    public final void setImage(@NonNull ImageSource imageSource, ImageSource previewSource, ImageViewState state) {
+    public final void setImage(ImageSource imageSource, ImageSource previewSource, ImageViewState state) {
         //noinspection ConstantConditions
         if (imageSource == null) {
             throw new NullPointerException("imageSource must not be null");
@@ -645,7 +642,7 @@ public class SubsamplingScaleImageView extends View {
      * Handle touch events. One finger pans, and two finger pinch and zoom plus panning.
      */
     @Override
-    public boolean onTouchEvent(@NonNull MotionEvent event) {
+    public boolean onTouchEvent(MotionEvent event) {
         // During non-interruptible anims, ignore all touch events
         if (anim != null && !anim.interruptible) {
             requestDisallowInterceptTouchEvent(true);
@@ -655,7 +652,7 @@ public class SubsamplingScaleImageView extends View {
                 try {
                     anim.listener.onInterruptedByUser();
                 } catch (Exception e) {
-                    SLog.INSTANCE.w(TAG, "Error thrown by animation listener", e);
+                    Log.w(TAG, "Error thrown by animation listener", e);
                 }
             }
             anim = null;
@@ -698,7 +695,7 @@ public class SubsamplingScaleImageView extends View {
     }
 
     @SuppressWarnings("deprecation")
-    private boolean onTouchEventInternal(@NonNull MotionEvent event) {
+    private boolean onTouchEventInternal(MotionEvent event) {
         int touchCount = event.getPointerCount();
         switch (event.getAction()) {
             case MotionEvent.ACTION_DOWN:
@@ -1023,7 +1020,7 @@ public class SubsamplingScaleImageView extends View {
                     try {
                         anim.listener.onComplete();
                     } catch (Exception e) {
-                        SLog.INSTANCE.w(TAG, "Error thrown by animation listener", e);
+                        Log.w(TAG, "Error thrown by animation listener", e);
                     }
                 }
                 anim = null;
@@ -1256,7 +1253,7 @@ public class SubsamplingScaleImageView extends View {
      * Called on first draw when the view has dimensions. Calculates the initial sample size and starts async loading of
      * the base layer image - the whole source subsampled as necessary.
      */
-    private synchronized void initialiseBaseLayer(@NonNull Point maxTileDimensions) {
+    private synchronized void initialiseBaseLayer(Point maxTileDimensions) {
         debug("initialiseBaseLayer maxTileDimensions=%dx%d", maxTileDimensions.x, maxTileDimensions.y);
 
         satTemp = new ScaleAndTranslate(0f, new PointF(0, 0));
@@ -1652,7 +1649,6 @@ public class SubsamplingScaleImageView extends View {
      * Helper method for load tasks. Examines the EXIF info on the image file to determine the orientation.
      * This will only work for external files, not assets, resources or other URIs.
      */
-    @AnyThread
     private int getExifOrientation(Context context, String sourceUri) {
         int exifOrientation = ORIENTATION_0;
         if (sourceUri.startsWith(ContentResolver.SCHEME_CONTENT)) {
@@ -1666,12 +1662,12 @@ public class SubsamplingScaleImageView extends View {
                         if (VALID_ORIENTATIONS.contains(orientation) && orientation != ORIENTATION_USE_EXIF) {
                             exifOrientation = orientation;
                         } else {
-                            SLog.INSTANCE.w(TAG, "Unsupported orientation: " + orientation);
+                            Log.w(TAG, "Unsupported orientation: " + orientation);
                         }
                     }
                 }
             } catch (Exception e) {
-                SLog.INSTANCE.w(TAG, "Could not get orientation of image from media store");
+                Log.w(TAG, "Could not get orientation of image from media store");
             } finally {
                 if (cursor != null) {
                     cursor.close();
@@ -1690,10 +1686,10 @@ public class SubsamplingScaleImageView extends View {
                 } else if (orientationAttr == ExifInterface.ORIENTATION_ROTATE_270) {
                     exifOrientation = ORIENTATION_270;
                 } else {
-                    SLog.INSTANCE.w(TAG, "Unsupported EXIF orientation: " + orientationAttr);
+                    Log.w(TAG, "Unsupported EXIF orientation: " + orientationAttr);
                 }
             } catch (Exception e) {
-                SLog.INSTANCE.w(TAG, "Could not get EXIF orientation of image");
+                Log.w(TAG, "Could not get EXIF orientation of image");
             }
         }
         return exifOrientation;
@@ -1739,7 +1735,6 @@ public class SubsamplingScaleImageView extends View {
     /**
      * Use canvas max bitmap width and height instead of the default 2048, to avoid redundant tiling.
      */
-    @NonNull
     private Point getMaxBitmapDimensions(Canvas canvas) {
         return new Point(Math.min(canvas.getMaximumBitmapWidth(), maxTileWidth), Math.min(canvas.getMaximumBitmapHeight(), maxTileHeight));
     }
@@ -1775,7 +1770,6 @@ public class SubsamplingScaleImageView extends View {
      * to the rectangle of the image that needs to be loaded.
      */
     @SuppressWarnings("SuspiciousNameCombination")
-    @AnyThread
     private void fileSRect(Rect sRect, Rect target) {
         if (getRequiredRotation() == 0) {
             target.set(sRect);
@@ -1791,7 +1785,6 @@ public class SubsamplingScaleImageView extends View {
     /**
      * Determines the rotation to be applied to tiles, based on EXIF orientation or chosen setting.
      */
-    @AnyThread
     private int getRequiredRotation() {
         if (orientation == ORIENTATION_USE_EXIF) {
             return sOrientation;
@@ -1897,7 +1890,6 @@ public class SubsamplingScaleImageView extends View {
      * @param vxy view X/Y coordinate.
      * @return a coordinate representing the corresponding source coordinate.
      */
-    @Nullable
     public final PointF viewToSourceCoord(PointF vxy) {
         return viewToSourceCoord(vxy.x, vxy.y, new PointF());
     }
@@ -1909,7 +1901,6 @@ public class SubsamplingScaleImageView extends View {
      * @param vy view Y coordinate.
      * @return a coordinate representing the corresponding source coordinate.
      */
-    @Nullable
     public final PointF viewToSourceCoord(float vx, float vy) {
         return viewToSourceCoord(vx, vy, new PointF());
     }
@@ -1921,8 +1912,7 @@ public class SubsamplingScaleImageView extends View {
      * @param sTarget target object for result. The same instance is also returned.
      * @return source coordinates. This is the same instance passed to the sTarget param.
      */
-    @Nullable
-    public final PointF viewToSourceCoord(PointF vxy, @NonNull PointF sTarget) {
+    public final PointF viewToSourceCoord(PointF vxy, PointF sTarget) {
         return viewToSourceCoord(vxy.x, vxy.y, sTarget);
     }
 
@@ -1934,8 +1924,7 @@ public class SubsamplingScaleImageView extends View {
      * @param sTarget target object for result. The same instance is also returned.
      * @return source coordinates. This is the same instance passed to the sTarget param.
      */
-    @Nullable
-    public final PointF viewToSourceCoord(float vx, float vy, @NonNull PointF sTarget) {
+    public final PointF viewToSourceCoord(float vx, float vy, PointF sTarget) {
         if (vTranslate == null) {
             return null;
         }
@@ -1969,7 +1958,6 @@ public class SubsamplingScaleImageView extends View {
      * @param sxy source coordinates to convert.
      * @return view coordinates.
      */
-    @Nullable
     public final PointF sourceToViewCoord(PointF sxy) {
         return sourceToViewCoord(sxy.x, sxy.y, new PointF());
     }
@@ -1981,7 +1969,6 @@ public class SubsamplingScaleImageView extends View {
      * @param sy source Y coordinate.
      * @return view coordinates.
      */
-    @Nullable
     public final PointF sourceToViewCoord(float sx, float sy) {
         return sourceToViewCoord(sx, sy, new PointF());
     }
@@ -1994,8 +1981,7 @@ public class SubsamplingScaleImageView extends View {
      * @return view coordinates. This is the same instance passed to the vTarget param.
      */
     @SuppressWarnings("UnusedReturnValue")
-    @Nullable
-    public final PointF sourceToViewCoord(PointF sxy, @NonNull PointF vTarget) {
+    public final PointF sourceToViewCoord(PointF sxy, PointF vTarget) {
         return sourceToViewCoord(sxy.x, sxy.y, vTarget);
     }
 
@@ -2007,8 +1993,7 @@ public class SubsamplingScaleImageView extends View {
      * @param vTarget target object for result. The same instance is also returned.
      * @return view coordinates. This is the same instance passed to the vTarget param.
      */
-    @Nullable
-    public final PointF sourceToViewCoord(float sx, float sy, @NonNull PointF vTarget) {
+    public final PointF sourceToViewCoord(float sx, float sy, PointF vTarget) {
         if (vTranslate == null) {
             return null;
         }
@@ -2019,7 +2004,7 @@ public class SubsamplingScaleImageView extends View {
     /**
      * Convert source rect to screen rect, integer values.
      */
-    private void sourceToViewRect(@NonNull Rect sRect, @NonNull Rect vTarget) {
+    private void sourceToViewRect(Rect sRect, Rect vTarget) {
         vTarget.set(
                 (int) sourceToViewX(sRect.left),
                 (int) sourceToViewY(sRect.top),
@@ -2033,7 +2018,6 @@ public class SubsamplingScaleImageView extends View {
      * adjusted for asymmetric padding. Accepts the desired scale as an argument, so this is independent of current
      * translate and scale. The result is fitted to bounds, putting the image point as near to the screen center as permitted.
      */
-    @NonNull
     private PointF vTranslateForSCenter(float sCenterX, float sCenterY, float scale) {
         int vxCenter = getPaddingLeft() + (getWidth() - getPaddingRight() - getPaddingLeft()) / 2;
         int vyCenter = getPaddingTop() + (getHeight() - getPaddingBottom() - getPaddingTop()) / 2;
@@ -2050,8 +2034,7 @@ public class SubsamplingScaleImageView extends View {
      * Given a requested source center and scale, calculate what the actual center will have to be to keep the image in
      * pan limits, keeping the requested center as near to the middle of the screen as allowed.
      */
-    @NonNull
-    private PointF limitedSCenter(float sCenterX, float sCenterY, float scale, @NonNull PointF sTarget) {
+    private PointF limitedSCenter(float sCenterX, float sCenterY, float scale, PointF sTarget) {
         PointF vTranslate = vTranslateForSCenter(sCenterX, sCenterY, scale);
         int vxCenter = getPaddingLeft() + (getWidth() - getPaddingRight() - getPaddingLeft()) / 2;
         int vyCenter = getPaddingTop() + (getHeight() - getPaddingBottom() - getPaddingTop()) / 2;
@@ -2142,10 +2125,9 @@ public class SubsamplingScaleImageView extends View {
     /**
      * Debug logger
      */
-    @AnyThread
     private void debug(String message, Object... args) {
         if (debug) {
-            SLog.INSTANCE.d(TAG, String.format(message, args));
+            Log.d(TAG, String.format(message, args));
         }
     }
 
@@ -2163,7 +2145,7 @@ public class SubsamplingScaleImageView extends View {
      *
      * @param regionDecoderClass The {@link ImageRegionDecoder} implementation to use.
      */
-    public final void setRegionDecoderClass(@NonNull Class<? extends ImageRegionDecoder> regionDecoderClass) {
+    public final void setRegionDecoderClass(Class<? extends ImageRegionDecoder> regionDecoderClass) {
         //noinspection ConstantConditions
         if (regionDecoderClass == null) {
             throw new IllegalArgumentException("Decoder class cannot be set to null");
@@ -2178,7 +2160,7 @@ public class SubsamplingScaleImageView extends View {
      * @param regionDecoderFactory The {@link DecoderFactory} implementation that produces {@link ImageRegionDecoder}
      *                             instances.
      */
-    public final void setRegionDecoderFactory(@NonNull DecoderFactory<? extends ImageRegionDecoder> regionDecoderFactory) {
+    public final void setRegionDecoderFactory(DecoderFactory<? extends ImageRegionDecoder> regionDecoderFactory) {
         //noinspection ConstantConditions
         if (regionDecoderFactory == null) {
             throw new IllegalArgumentException("Decoder factory cannot be set to null");
@@ -2193,7 +2175,7 @@ public class SubsamplingScaleImageView extends View {
      *
      * @param bitmapDecoderClass The {@link ImageDecoder} implementation to use.
      */
-    public final void setBitmapDecoderClass(@NonNull Class<? extends ImageDecoder> bitmapDecoderClass) {
+    public final void setBitmapDecoderClass(Class<? extends ImageDecoder> bitmapDecoderClass) {
         //noinspection ConstantConditions
         if (bitmapDecoderClass == null) {
             throw new IllegalArgumentException("Decoder class cannot be set to null");
@@ -2207,7 +2189,7 @@ public class SubsamplingScaleImageView extends View {
      *
      * @param bitmapDecoderFactory The {@link DecoderFactory} implementation that produces {@link ImageDecoder} instances.
      */
-    public final void setBitmapDecoderFactory(@NonNull DecoderFactory<? extends ImageDecoder> bitmapDecoderFactory) {
+    public final void setBitmapDecoderFactory(DecoderFactory<? extends ImageDecoder> bitmapDecoderFactory) {
         //noinspection ConstantConditions
         if (bitmapDecoderFactory == null) {
             throw new IllegalArgumentException("Decoder factory cannot be set to null");
@@ -2368,7 +2350,6 @@ public class SubsamplingScaleImageView extends View {
      *
      * @return the source coordinates current at the center of the view.
      */
-    @Nullable
     public final PointF getCenter() {
         int mX = getWidth() / 2;
         int mY = getHeight() / 2;
@@ -2391,7 +2372,7 @@ public class SubsamplingScaleImageView extends View {
      * @param scale   New scale to set.
      * @param sCenter New source image coordinate to center on the screen, subject to boundaries.
      */
-    public final void setScaleAndCenter(float scale, @Nullable PointF sCenter) {
+    public final void setScaleAndCenter(float scale, PointF sCenter) {
         this.anim = null;
         this.pendingScale = scale;
         this.sPendingCenter = sCenter;
@@ -2516,7 +2497,6 @@ public class SubsamplingScaleImageView extends View {
      *
      * @return an {@link ImageViewState} instance representing the current position of the image. null if the view isn't ready.
      */
-    @Nullable
     public final ImageViewState getState() {
         if (vTranslate != null && sWidth > 0 && sHeight > 0) {
             //noinspection ConstantConditions
@@ -2667,7 +2647,7 @@ public class SubsamplingScaleImageView extends View {
      *
      * @param executor an {@link Executor} for image loading.
      */
-    public void setExecutor(@NonNull Executor executor) {
+    public void setExecutor(Executor executor) {
         //noinspection ConstantConditions
         if (executor == null) {
             throw new NullPointerException("Executor must not be null");
@@ -2753,7 +2733,6 @@ public class SubsamplingScaleImageView extends View {
      * @param sCenter Target center point
      * @return {@link AnimationBuilder} instance. Call {@link AnimationBuilder#start()} to start the anim.
      */
-    @Nullable
     public AnimationBuilder animateCenter(PointF sCenter) {
         if (!isReady()) {
             return null;
@@ -2768,7 +2747,6 @@ public class SubsamplingScaleImageView extends View {
      * @param scale Target scale.
      * @return {@link AnimationBuilder} instance. Call {@link AnimationBuilder#start()} to start the anim.
      */
-    @Nullable
     public AnimationBuilder animateScale(float scale) {
         if (!isReady()) {
             return null;
@@ -2784,7 +2762,6 @@ public class SubsamplingScaleImageView extends View {
      * @param sCenter Target source center.
      * @return {@link AnimationBuilder} instance. Call {@link AnimationBuilder#start()} to start the anim.
      */
-    @Nullable
     public AnimationBuilder animateScaleAndCenter(float scale, PointF sCenter) {
         if (!isReady()) {
             return null;
@@ -2960,7 +2937,7 @@ public class SubsamplingScaleImageView extends View {
                     return new int[]{sWidth, sHeight, exifOrientation};
                 }
             } catch (Exception e) {
-                SLog.INSTANCE.e(TAG, "Failed to initialise bitmap decoder", e);
+                Log.e(TAG, "Failed to initialise bitmap decoder", e);
                 this.exception = e;
             }
             return null;
@@ -3022,10 +2999,10 @@ public class SubsamplingScaleImageView extends View {
                     tile.loading = false;
                 }
             } catch (Exception e) {
-                SLog.INSTANCE.e(TAG, "Failed to decode tile", e);
+                Log.e(TAG, "Failed to decode tile", e);
                 this.exception = e;
             } catch (OutOfMemoryError e) {
-                SLog.INSTANCE.e(TAG, "Failed to decode tile - OutOfMemoryError", e);
+                Log.e(TAG, "Failed to decode tile - OutOfMemoryError", e);
                 this.exception = new RuntimeException(e);
             }
             return null;
@@ -3080,10 +3057,10 @@ public class SubsamplingScaleImageView extends View {
                     return view.getExifOrientation(context, sourceUri);
                 }
             } catch (Exception e) {
-                SLog.INSTANCE.e(TAG, "Failed to load bitmap", e);
+                Log.e(TAG, "Failed to load bitmap", e);
                 this.exception = e;
             } catch (OutOfMemoryError e) {
-                SLog.INSTANCE.e(TAG, "Failed to load bitmap - OutOfMemoryError", e);
+                Log.e(TAG, "Failed to load bitmap - OutOfMemoryError", e);
                 this.exception = new RuntimeException(e);
             }
             return null;
@@ -3262,7 +3239,6 @@ public class SubsamplingScaleImageView extends View {
          * @param duration duration in milliseconds.
          * @return this builder for method chaining.
          */
-        @NonNull
         public AnimationBuilder withDuration(long duration) {
             this.duration = duration;
             return this;
@@ -3274,7 +3250,6 @@ public class SubsamplingScaleImageView extends View {
          * @param interruptible interruptible flag.
          * @return this builder for method chaining.
          */
-        @NonNull
         public AnimationBuilder withInterruptible(boolean interruptible) {
             this.interruptible = interruptible;
             return this;
@@ -3286,7 +3261,6 @@ public class SubsamplingScaleImageView extends View {
          * @param easing easing style.
          * @return this builder for method chaining.
          */
-        @NonNull
         public AnimationBuilder withEasing(int easing) {
             if (!VALID_EASING_STYLES.contains(easing)) {
                 throw new IllegalArgumentException("Unknown easing type: " + easing);
@@ -3301,7 +3275,6 @@ public class SubsamplingScaleImageView extends View {
          * @param listener The listener.
          * @return this builder for method chaining.
          */
-        @NonNull
         public AnimationBuilder withOnAnimationEventListener(OnAnimationEventListener listener) {
             this.listener = listener;
             return this;
@@ -3313,7 +3286,6 @@ public class SubsamplingScaleImageView extends View {
          * point and is stopped when the limit for each axis is reached. The latter behaviour is used for flings but
          * nothing else.
          */
-        @NonNull
         private AnimationBuilder withPanLimited(boolean panLimited) {
             this.panLimited = panLimited;
             return this;
@@ -3322,7 +3294,6 @@ public class SubsamplingScaleImageView extends View {
         /**
          * Only for internal use. Indicates what caused the animation.
          */
-        @NonNull
         private AnimationBuilder withOrigin(int origin) {
             this.origin = origin;
             return this;
@@ -3336,7 +3307,7 @@ public class SubsamplingScaleImageView extends View {
                 try {
                     anim.listener.onInterruptedByNewAnim();
                 } catch (Exception e) {
-                    SLog.INSTANCE.w(TAG, "Error thrown by animation listener", e);
+                    Log.w(TAG, "Error thrown by animation listener", e);
                 }
             }
 

@@ -13,9 +13,6 @@ import android.graphics.Rect;
 import android.net.Uri;
 import android.text.TextUtils;
 
-import androidx.annotation.Keep;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import java.io.InputStream;
 import java.util.List;
@@ -45,14 +42,13 @@ public class SkiaImageRegionDecoder implements ImageRegionDecoder {
     private final Bitmap.Config bitmapConfig;
     private BitmapRegionDecoder decoder;
 
-    @Keep
     @SuppressWarnings("unused")
     public SkiaImageRegionDecoder() {
         this(null);
     }
 
     @SuppressWarnings({"WeakerAccess", "SameParameterValue"})
-    public SkiaImageRegionDecoder(@Nullable Bitmap.Config bitmapConfig) {
+    public SkiaImageRegionDecoder(Bitmap.Config bitmapConfig) {
         Bitmap.Config globalBitmapConfig = SubsamplingScaleImageView.getPreferredBitmapConfig();
         if (bitmapConfig != null) {
             this.bitmapConfig = bitmapConfig;
@@ -64,8 +60,7 @@ public class SkiaImageRegionDecoder implements ImageRegionDecoder {
     }
 
     @Override
-    @NonNull
-    public Point init(Context context, @NonNull Uri uri) throws Exception {
+    public Point init(Context context, Uri uri) throws Exception {
         String uriString = uri.toString();
         if (uriString.startsWith(RESOURCE_PREFIX)) {
             Resources res;
@@ -117,8 +112,7 @@ public class SkiaImageRegionDecoder implements ImageRegionDecoder {
     }
 
     @Override
-    @NonNull
-    public Bitmap decodeRegion(@NonNull Rect sRect, int sampleSize) {
+    public Bitmap decodeRegion(Rect sRect, int sampleSize) {
         getDecodeLock().lock();
         try {
             if (decoder != null && !decoder.isRecycled()) {

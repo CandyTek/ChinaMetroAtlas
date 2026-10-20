@@ -20,8 +20,8 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "GuangzhouSubwayMap"
-include ':app'
-include ':library'
-include ':PictureViewer'
+//include ':app'
+//include ':library'
+//include ':PictureViewer'
 include ':library2'
 include ':sample'

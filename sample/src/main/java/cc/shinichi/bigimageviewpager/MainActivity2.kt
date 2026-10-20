@@ -1,49 +1,38 @@
 package cc.shinichi.bigimageviewpager
 
 import android.app.Activity
+import android.graphics.Color
 import android.os.Bundle
-import androidx.appcompat.app.AppCompatActivity
-import cc.shinichi.library.ImagePreview
-import cc.shinichi.library.ImagePreview.Companion.instance
-import cc.shinichi.library.bean.ImageInfo
-import cc.shinichi.library.bean.Type
-import cc.shinichi.library.view.listener.OnPageFinishListener
-import com.bumptech.glide.Glide
-import kotlin.system.exitProcess
+import cc.shinichi.library.view.subsampling.ImageSource
+import cc.shinichi.library.view.subsampling.ImageViewState
+import cc.shinichi.library.view.subsampling.SubsamplingScaleImageView
 
-class MainActivity2 : AppCompatActivity() {
-	override fun onCreate(savedInstanceState: Bundle?) {
-		super.onCreate(savedInstanceState)
-		chooseImage()
-	}
+class MainActivity2 : Activity() {
+    private lateinit var imageView: SubsamplingScaleImageView
 
-	private fun chooseImage() {
-		val mediaList: MutableList<ImageInfo> = ArrayList()
-		val imageInfo = ImageInfo()
-		imageInfo.type = Type.IMAGE
-		imageInfo.originUrl = FILE_PATH
-		mediaList.add(imageInfo)
-		
-		instance
-			.setShowDownButton(false)
-			.with(this@MainActivity2)
-			.setMediaInfoList(mediaList)
-			.setEnableDragClose(false)
-			.setEnableClickClose(false)
-			.setLoadStrategy(ImagePreview.LoadStrategy.AlwaysOrigin)
-			.setOnPageFinishListener(object : OnPageFinishListener() {
-				override fun onFinish(activity: Activity) {
-					finishAffinity()
-					Thread {
-						Glide.get(this@MainActivity2.applicationContext).clearDiskCache()
-						exitProcess(0)
-					}.start()
-				}
-			})
-			.start()
-	}
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        imageView = SubsamplingScaleImageView(this).apply {
+            setBackgroundColor(Color.BLACK)
+            setMaxScale(5f)
+        }
+        setContentView(imageView)
+        @Suppress("DEPRECATION")
+        val imageState = savedInstanceState?.getSerializable(IMAGE_STATE) as? ImageViewState
+        imageView.setImage(ImageSource.asset("subway.png"), imageState)
+    }
 
-	companion object {
-		const val FILE_PATH: String = "file:///android_asset/subway.png"
-	}
+    override fun onSaveInstanceState(outState: Bundle) {
+        imageView.state?.let { outState.putSerializable(IMAGE_STATE, it) }
+        super.onSaveInstanceState(outState)
+    }
+
+    override fun onDestroy() {
+        imageView.recycle()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val IMAGE_STATE = "image_state"
+    }
 }

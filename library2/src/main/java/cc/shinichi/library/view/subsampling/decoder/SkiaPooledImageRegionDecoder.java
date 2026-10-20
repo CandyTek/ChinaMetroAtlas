@@ -17,9 +17,6 @@ import android.graphics.Rect;
 import android.net.Uri;
 import android.text.TextUtils;
 
-import androidx.annotation.Keep;
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import java.io.File;
 import java.io.FileFilter;
@@ -34,7 +31,7 @@ import java.util.concurrent.locks.ReadWriteLock;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.regex.Pattern;
 
-import cc.shinichi.library.tool.common.SLog;
+import android.util.Log;
 import cc.shinichi.library.view.subsampling.SubsamplingScaleImageView;
 
 /**
@@ -71,14 +68,13 @@ public class SkiaPooledImageRegionDecoder implements ImageRegionDecoder {
     private Uri uri;
     private long fileLength = Long.MAX_VALUE;
 
-    @Keep
     @SuppressWarnings("unused")
     public SkiaPooledImageRegionDecoder() {
         this(null);
     }
 
     @SuppressWarnings({"WeakerAccess", "SameParameterValue"})
-    public SkiaPooledImageRegionDecoder(@Nullable Bitmap.Config bitmapConfig) {
+    public SkiaPooledImageRegionDecoder(Bitmap.Config bitmapConfig) {
         Bitmap.Config globalBitmapConfig = SubsamplingScaleImageView.getPreferredBitmapConfig();
         if (bitmapConfig != null) {
             this.bitmapConfig = bitmapConfig;
@@ -94,7 +90,6 @@ public class SkiaPooledImageRegionDecoder implements ImageRegionDecoder {
      *
      * @param debug true to enable debug logging, false to disable.
      */
-    @Keep
     @SuppressWarnings("unused")
     public static void setDebug(boolean debug) {
         SkiaPooledImageRegionDecoder.debug = debug;
@@ -106,8 +101,7 @@ public class SkiaPooledImageRegionDecoder implements ImageRegionDecoder {
      * additional three decoders. The thread will abort if {@link #recycle()} is called.
      */
     @Override
-    @NonNull
-    public Point init(final Context context, @NonNull final Uri uri) throws Exception {
+    public Point init(final Context context, final Uri uri) throws Exception {
         this.context = context;
         this.uri = uri;
         initialiseDecoder();
@@ -245,8 +239,7 @@ public class SkiaPooledImageRegionDecoder implements ImageRegionDecoder {
      * method until after {@link #init(Context, Uri)}, so there will be no blocking on an empty pool.
      */
     @Override
-    @NonNull
-    public Bitmap decodeRegion(@NonNull Rect sRect, int sampleSize) {
+    public Bitmap decodeRegion(Rect sRect, int sampleSize) {
         debug("Decode region " + sRect + " on thread " + Thread.currentThread().getName());
         if (sRect.width() < imageDimensions.x || sRect.height() < imageDimensions.y) {
             lazyInit();
@@ -374,7 +367,7 @@ public class SkiaPooledImageRegionDecoder implements ImageRegionDecoder {
 
     private void debug(String message) {
         if (debug) {
-            SLog.INSTANCE.d(TAG, message);
+            Log.d(TAG, message);
         }
     }
 

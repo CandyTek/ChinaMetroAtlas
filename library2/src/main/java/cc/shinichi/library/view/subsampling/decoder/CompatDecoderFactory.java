@@ -2,7 +2,6 @@ package cc.shinichi.library.view.subsampling.decoder;
 
 import android.graphics.Bitmap;
 
-import androidx.annotation.NonNull;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
@@ -23,7 +22,7 @@ public class CompatDecoderFactory<T> implements DecoderFactory<T> {
      *
      * @param clazz a class that implements {@link cc.shinichi.library.view.subsampling.decoder.ImageDecoder} or {@link cc.shinichi.library.view.subsampling.decoder.ImageRegionDecoder}.
      */
-    public CompatDecoderFactory(@NonNull Class<? extends T> clazz) {
+    public CompatDecoderFactory(Class<? extends T> clazz) {
         this(clazz, null);
     }
 
@@ -33,13 +32,12 @@ public class CompatDecoderFactory<T> implements DecoderFactory<T> {
      * @param clazz        a class that implements {@link ImageDecoder} or {@link ImageRegionDecoder}.
      * @param bitmapConfig bitmap configuration to be used when loading images.
      */
-    public CompatDecoderFactory(@NonNull Class<? extends T> clazz, Bitmap.Config bitmapConfig) {
+    public CompatDecoderFactory(Class<? extends T> clazz, Bitmap.Config bitmapConfig) {
         this.clazz = clazz;
         this.bitmapConfig = bitmapConfig;
     }
 
     @Override
-    @NonNull
     public T make() throws IllegalAccessException, InstantiationException, NoSuchMethodException, InvocationTargetException {
         if (bitmapConfig == null) {
             return clazz.newInstance();
