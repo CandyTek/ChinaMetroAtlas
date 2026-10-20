@@ -1,3 +1,35 @@
 <resources>
-    <string name="app_name">广州地铁线路图</string>
+    <string name="app_name">地铁线路图</string>
+    <string name="switch_city">切换城市</string>
+    <string name="city_map_required">本地没有可用的%1$s线路图，请联网更新后再查看。也可以切换其他城市。</string>
+    <string name="official_home">官网</string>
+    <string name="save_page">保存页面</string>
+    <string name="go_to_url">前往</string>
+    <string name="invalid_url">请输入有效的 HTTP 或 HTTPS 网址</string>
+    <string name="manual_save_help">可打开官网或修改网址，找到线路图后长按图片，保存为%1$s地图。动态图可使用“保存页面”。</string>
+    <string name="confirm_capture">将当前地图区域渲染为%1$s的大图并保存？若网页结构改变，将尝试保存页面中的 SVG、画布或整页。</string>
+    <string name="save_map">保存地图</string>
+    <string name="save_city_map">保存为%1$s地图</string>
+    <string name="confirm_save_image">将此图片保存为%1$s地图？</string>
+    <string name="hefei_manual_hint">合肥地图需要手动保存。请在官网找到线路图，长按图片选择“保存为合肥地图”；也可使用“保存页面”渲染动态图。</string>
+    <string name="city_page_progress">正在加载%1$s网页… %2$d%%</string>
+    <string name="city_map_updated">%1$s地图已更新</string>
+    <string name="map_rendering">正在渲染大图，请稍候…</string>
+    <string name="map_download_start">正在下载线路图…</string>
+    <string name="certificate_warning_title">连接可能不安全</string>
+    <string name="certificate_warning_message">此地址的 HTTPS 证书验证失败，可能无法确认网站身份：\n\n%1$s\n\n是否继续访问？仅本次更新页允许该网站的当前证书异常，关闭后不再信任。</string>
+    <string name="continue_visit">继续访问</string>
+    <string name="certificate_blocked">网站证书验证失败，已停止访问。已保存的地图不受影响。</string>
+    <string name="update_map">更新地图</string>
+    <string name="map_required_title">请先更新地图</string>
+    <string name="map_required_message">本地没有可用的线路图，请联网更新后再查看。</string>
+    <string name="exit_app">退出</string>
+    <string name="close_update">返回</string>
+    <string name="retry_update">重试</string>
+    <string name="map_page_progress">正在加载广州地铁官网… %1$d%%</string>
+    <string name="map_link_searching">正在查找最新线路图…</string>
+    <string name="map_download_progress">正在下载线路图… %1$d%%</string>
+    <string name="map_updated">地图已更新</string>
+    <string name="map_update_failed">更新失败，请检查网络后重试。已保存的地图不会被删除。</string>
+    <string name="map_link_missing">未找到线路图下载链接，请重试或稍后更新。</string>
 </resources>

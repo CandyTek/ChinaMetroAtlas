@@ -14,5 +14,7 @@ public class App extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        android.webkit.WebView.enableSlowWholeDocumentDraw();
+        WebViewMetricsCleanup.cleanWhenIdle(this);
     }
 }
