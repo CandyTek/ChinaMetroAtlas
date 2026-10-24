@@ -41,3 +41,8 @@
 JS 提取逻辑：`node sample/src/test/js/find-map.test.js`。
 
 渲染集成验证：在专用测试 WebView 中，将其 DevTools socket 转发至 `localhost:9224` 后，运行 `node sample/src/test/js/render-map.browser-test.js`（Node.js 22+，可用 `METRO_CDP_URL` 指定调试地址）。该测试会替换测试页面，检查 SVG 编号位置、郑州线路与站点对齐、屏幕外完整性及低内存像素限制。
+
+
+| | |
+|--|-|
+| ![01.webp](doc/01.webp) | ![02.webp](doc/02.webp) | 
