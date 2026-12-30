@@ -1,0 +1,60 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout style="@style/Toolbar">
+        <ImageButton style="@style/IconButton" android:id="@+id/back"
+            android:src="@drawable/ic_back" android:contentDescription="@string/close_update" />
+        <TextView style="@style/Title" android:layout_width="0dp" android:layout_height="wrap_content"
+            android:layout_weight="1" android:id="@+id/screen_title"  />
+        <Button android:id="@+id/restart" android:text="@string/retry_update" android:visibility="gone"
+            android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/manual_controls" android:orientation="vertical"
+        android:background="@android:color/white" android:paddingLeft="10dp" android:paddingRight="10dp"
+        android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone">
+        <LinearLayout android:gravity="center_vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <Button android:id="@+id/home" android:text="@string/official_home"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+            <EditText android:id="@+id/address" android:layout_width="0dp" android:layout_weight="1"
+                android:layout_height="wrap_content" android:minHeight="48dp" android:inputType="textUri"
+                android:textSize="14sp" android:imeOptions="actionGo" android:singleLine="true"
+                android:autofillHints="url" android:hint="@string/url_hint" />
+            <Button android:id="@+id/go" android:text="@string/go_to_url"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+        <LinearLayout android:gravity="center_vertical" android:paddingBottom="6dp"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/help" style="@style/Body" android:textSize="13sp"
+                android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content" />
+            <Button android:id="@+id/save" android:text="@string/save_page"
+                android:layout_width="wrap_content" android:layout_height="wrap_content" />
+        </LinearLayout>
+    </LinearLayout>
+    <FrameLayout android:id="@+id/page" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1">
+        <ScrollView android:id="@+id/automatic" android:fillViewport="true" android:clickable="true"
+            android:focusable="true"
+            android:background="@color/paper" android:layout_width="match_parent" android:layout_height="match_parent">
+            <LinearLayout android:orientation="vertical" android:gravity="center"
+                android:padding="24dp" android:layout_width="match_parent" android:layout_height="wrap_content">
+                <ImageView android:layout_width="56dp" android:layout_height="56dp"
+                    android:importantForAccessibility="no" android:src="@drawable/metro" />
+                <TextView android:id="@+id/progress_title" style="@style/Title" android:layout_marginTop="20dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" />
+                <TextView android:id="@+id/status" style="@style/Body" android:layout_marginTop="10dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center" />
+                <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal"
+                    android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100"
+                    android:layout_marginLeft="20dp" android:layout_marginRight="20dp" android:layout_marginTop="18dp" />
+                <TextView android:id="@+id/source" style="@style/Body" android:layout_marginTop="12dp"
+                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="12sp" />
+                <Button android:id="@+id/retry" style="@style/Action.Primary" android:text="@string/retry_update"
+                    android:layout_marginTop="24dp" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:visibility="gone" />
+                <Button android:id="@+id/manual" android:text="@string/manual_open"
+                    android:layout_marginTop="10dp" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" />
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+</LinearLayout>

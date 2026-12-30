@@ -21,6 +21,7 @@ import android.os.Message;
 import android.provider.MediaStore;
 import android.util.AttributeSet;
 import android.util.DisplayMetrics;
+import android.util.LruCache;
 import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.MotionEvent;
@@ -164,7 +165,19 @@ public class SubsamplingScaleImageView extends View {
     private static final int MESSAGE_LONG_CLICK = 1;
     // A global preference for bitmap format, available to decoder classes that respect it
     private static Bitmap.Config preferredBitmapConfig;
-    private final ReadWriteLock decoderLock = new ReentrantReadWriteLock(true);
+    // A new image must never wait for the previous decoder's in-flight reads.
+    private ReadWriteLock decoderLock = new ReentrantReadWriteLock(true);
+    private volatile int imageGeneration;
+    private final LruCache<Tile, Bitmap> recentTiles = new LruCache<Tile, Bitmap>(
+            (int) Math.min(32L << 20, Runtime.getRuntime().maxMemory() / 12)) {
+        @Override protected int sizeOf(Tile key, Bitmap value) {
+            return value.getAllocationByteCount();
+        }
+
+        @Override protected void entryRemoved(boolean evicted, Tile key, Bitmap value, Bitmap replacement) {
+            if (evicted) value.recycle();
+        }
+    };
     // Current quickscale state
     private final float quickScaleThreshold;
     // Long click handler
@@ -202,6 +215,7 @@ public class SubsamplingScaleImageView extends View {
     private int minimumScaleType = SCALE_TYPE_CENTER_INSIDE;
     private int maxTileWidth = TILE_SIZE_AUTO;
     private int maxTileHeight = TILE_SIZE_AUTO;
+    private int detailTileSize;
     // An executor service for loading of images
     private Executor executor = AsyncTask.THREAD_POOL_EXECUTOR;
     // Whether tiles should be loaded while gestures and animations are still in progress
@@ -471,7 +485,7 @@ public class SubsamplingScaleImageView extends View {
         vTranslate = null;
         vTranslateStart = null;
         vTranslateBefore = null;
-        pendingScale = 0f;
+        pendingScale = null;
         sPendingCenter = null;
         sRequestedCenter = null;
         isZooming = false;
@@ -492,14 +506,20 @@ public class SubsamplingScaleImageView extends View {
         sRect = null;
         if (newImage) {
             uri = null;
-            decoderLock.writeLock().lock();
-            try {
-                if (decoder != null) {
-                    decoder.recycle();
-                    decoder = null;
-                }
-            } finally {
-                decoderLock.writeLock().unlock();
+            imageGeneration++;
+            ImageRegionDecoder previous = decoder;
+            decoder = null;
+            if (previous != null) {
+                ReadWriteLock previousLock = decoderLock;
+                decoderLock = new ReentrantReadWriteLock(true);
+                AsyncTask.THREAD_POOL_EXECUTOR.execute(() -> {
+                    previousLock.writeLock().lock();
+                    try {
+                        previous.recycle();
+                    } finally {
+                        previousLock.writeLock().unlock();
+                    }
+                });
             }
             if (bitmap != null && !bitmapIsCached) {
                 bitmap.recycle();
@@ -518,6 +538,7 @@ public class SubsamplingScaleImageView extends View {
             bitmapIsPreview = false;
             bitmapIsCached = false;
         }
+        recentTiles.evictAll();
         if (tileMap != null) {
             for (Map.Entry<Integer, List<Tile>> tileMapEntry : tileMap.entrySet()) {
                 for (Tile tile : tileMapEntry.getValue()) {
@@ -1034,7 +1055,7 @@ public class SubsamplingScaleImageView extends View {
             int sampleSize = Math.min(fullImageSampleSize, calculateInSampleSize(scale));
 
             // First check for missing tiles - if there are any we need the base layer underneath to avoid gaps
-            boolean hasMissingTiles = false;
+            boolean hasMissingTiles = anim != null;
             for (Map.Entry<Integer, List<Tile>> tileMapEntry : tileMap.entrySet()) {
                 if (tileMapEntry.getKey() == sampleSize) {
                     for (Tile tile : tileMapEntry.getValue()) {
@@ -1259,11 +1280,17 @@ public class SubsamplingScaleImageView extends View {
         satTemp = new ScaleAndTranslate(0f, new PointF(0, 0));
         fitToBounds(true, satTemp);
 
-        // Load double resolution - next level will be split into four tiles and at the center all four are required,
-        // so don't bother with tiling until the next level 16 tiles are needed.
         fullImageSampleSize = calculateInSampleSize(satTemp.scale);
+        // Keep a sharper overview for the first zoom if it still takes just one decode.
+        // Splitting this layer into multiple regions can re-scan a huge PNG for each one.
         if (fullImageSampleSize > 1) {
-            fullImageSampleSize /= 2;
+            int sharper = fullImageSampleSize / 2;
+            int width = (sWidth() + sharper - 1) / sharper;
+            int height = (sHeight() + sharper - 1) / sharper;
+            if (width + 2 <= maxTileDimensions.x && height + 2 <= maxTileDimensions.y
+                    && (long) width * height <= Math.min(4_000_000L, Runtime.getRuntime().maxMemory() / 48)) {
+                fullImageSampleSize = sharper;
+            }
         }
 
         if (fullImageSampleSize == 1 && sRegion == null && sWidth() < maxTileDimensions.x && sHeight() < maxTileDimensions.y) {
@@ -1279,11 +1306,6 @@ public class SubsamplingScaleImageView extends View {
 
             initialiseTileMap(maxTileDimensions);
 
-            List<Tile> baseGrid = tileMap.get(fullImageSampleSize);
-            for (Tile baseTile : baseGrid) {
-                TileLoadTask task = new TileLoadTask(this, decoder, baseTile);
-                execute(task);
-            }
             refreshRequiredTiles(true);
 
         }
@@ -1292,7 +1314,7 @@ public class SubsamplingScaleImageView extends View {
 
     /**
      * Loads the optimum tiles for display at the current scale and translate, so the screen can be filled with tiles
-     * that are at least as high resolution as the screen. Frees up bitmaps that are now off the screen.
+     * that are at least as high resolution as the screen. Retain recently used detail within a byte budget.
      *
      * @param load Whether to load the new tiles needed. Use false while scrolling/panning for performance.
      */
@@ -1301,50 +1323,40 @@ public class SubsamplingScaleImageView extends View {
             return;
         }
 
-        int sampleSize = Math.min(fullImageSampleSize, calculateInSampleSize(scale));
-
-        // Load tiles of the correct sample size that are on screen. Discard tiles off screen, and those that are higher
-        // resolution than required, or lower res than required but not the base layer, so the base layer is always present.
-        for (Map.Entry<Integer, List<Tile>> tileMapEntry : tileMap.entrySet()) {
-            for (Tile tile : tileMapEntry.getValue()) {
-                if (tile.sampleSize < sampleSize || (tile.sampleSize > sampleSize && tile.sampleSize != fullImageSampleSize)) {
-                    tile.visible = false;
-                    if (tile.bitmap != null) {
-                        tile.bitmap.recycle();
-                        tile.bitmap = null;
-                    }
-                }
-                if (tile.sampleSize == sampleSize) {
-                    if (tileVisible(tile)) {
-                        tile.visible = true;
-                        if (!tile.loading && tile.bitmap == null && load) {
-                            TileLoadTask task = new TileLoadTask(this, decoder, tile);
-                            execute(task);
-                        }
-                    } else if (tile.sampleSize != fullImageSampleSize) {
-                        tile.visible = false;
-                        if (tile.bitmap != null) {
-                            tile.bitmap.recycle();
-                            tile.bitmap = null;
-                        }
-                    }
-                } else if (tile.sampleSize == fullImageSampleSize) {
-                    tile.visible = true;
+        // Preload only the destination, not every intermediate level of an animated zoom.
+        boolean predict = anim != null && !load && eagerLoadingEnabled;
+        float target = predict ? anim.scaleEnd : scale;
+        int sampleSize = Math.min(fullImageSampleSize, calculateInSampleSize(target));
+        float left = 0, top = 0, right = 0, bottom = 0;
+        if (predict) {
+            satTemp.scale = target;
+            satTemp.vTranslate.set(anim.vFocusEnd.x - target * anim.sCenterEnd.x,
+                    anim.vFocusEnd.y - target * anim.sCenterEnd.y);
+            fitToBounds(true, satTemp);
+            left = -satTemp.vTranslate.x / target;
+            top = -satTemp.vTranslate.y / target;
+            right = left + getWidth() / target;
+            bottom = top + getHeight() / target;
+        } else if (vTranslate != null && target > 0) {
+            left = viewToSourceX(0);
+            top = viewToSourceY(0);
+            right = viewToSourceX(getWidth());
+            bottom = viewToSourceY(getHeight());
+        }
+        for (List<Tile> level : tileMap.values()) {
+            for (Tile tile : level) {
+                Rect bounds = tile.sRect;
+                tile.visible = tile.sampleSize == fullImageSampleSize || (tile.sampleSize == sampleSize
+                        && bounds.right > left && bounds.left < right && bounds.bottom > top && bounds.top < bottom);
+                if (!tile.visible && tile.bitmap != null) {
+                    recentTiles.put(tile, tile.bitmap);
+                    tile.bitmap = null;
+                } else if (tile.visible && !tile.loading && tile.bitmap == null && (load || predict)) {
+                    tile.bitmap = recentTiles.remove(tile);
+                    if (tile.bitmap == null) execute(new TileLoadTask(this, decoder, tile));
                 }
             }
         }
-
-    }
-
-    /**
-     * Determine whether tile is visible.
-     */
-    private boolean tileVisible(Tile tile) {
-        float sVisLeft = viewToSourceX(0),
-                sVisRight = viewToSourceX(getWidth()),
-                sVisTop = viewToSourceY(0),
-                sVisBottom = viewToSourceY(getHeight());
-        return !(sVisLeft > tile.sRect.right || tile.sRect.left > sVisRight || sVisTop > tile.sRect.bottom || tile.sRect.top > sVisBottom);
     }
 
     /**
@@ -1513,6 +1525,13 @@ public class SubsamplingScaleImageView extends View {
                 yTiles += 1;
                 sTileHeight = sHeight() / yTiles;
                 subTileHeight = sTileHeight / sampleSize;
+            }
+            if (detailTileSize > 0 && sampleSize < fullImageSampleSize) {
+                // Align detail requests to the application's independently cached source tiles.
+                sTileWidth = Math.min(detailTileSize, maxTileDimensions.x) * sampleSize;
+                sTileHeight = Math.min(detailTileSize, maxTileDimensions.y) * sampleSize;
+                xTiles = (sWidth() + sTileWidth - 1) / sTileWidth;
+                yTiles = (sHeight() + sTileHeight - 1) / sTileHeight;
             }
             List<Tile> tileGrid = new ArrayList<>(xTiles * yTiles);
             for (int x = 0; x < xTiles; x++) {
@@ -1719,6 +1738,12 @@ public class SubsamplingScaleImageView extends View {
     public void setMaxTileSize(int maxPixels) {
         this.maxTileWidth = maxPixels;
         this.maxTileHeight = maxPixels;
+    }
+
+    /** Align zoom layers to a fixed grid while allowing larger overview tiles. Set before setImage. */
+    public void setDetailTileSize(int edge) {
+        if (edge < 128 || edge > 4096) throw new IllegalArgumentException("Invalid detail tile size");
+        detailTileSize = edge;
     }
 
     /**
@@ -2427,6 +2452,21 @@ public class SubsamplingScaleImageView extends View {
         return imageLoadedSent;
     }
 
+    /** True when the visible region has finished loading at the current zoom level. Call on the UI thread. */
+    public final boolean isViewportLoaded() {
+        if (!isImageLoaded() || anim != null || pendingScale != null || vTranslate == null) return false;
+        if (tileMap == null) return true;
+        int sample = Math.min(fullImageSampleSize, calculateInSampleSize(scale));
+        float left = viewToSourceX(0), top = viewToSourceY(0);
+        float right = viewToSourceX(getWidth()), bottom = viewToSourceY(getHeight());
+        for (Tile tile : tileMap.get(sample)) {
+            Rect bounds = tile.sRect;
+            if (bounds.right > left && bounds.left < right && bounds.bottom > top && bounds.top < bottom
+                    && tile.bitmap == null) return false;
+        }
+        return true;
+    }
+
     /**
      * Called once when the full size image or its base layer tiles have been loaded.
      */
@@ -2898,6 +2938,8 @@ public class SubsamplingScaleImageView extends View {
      * Async task used to get image details without blocking the UI thread.
      */
     private static class TilesInitTask extends AsyncTask<Void, Void, int[]> {
+        private final int generation;
+        private final Rect region;
         private final WeakReference<SubsamplingScaleImageView> viewRef;
         private final WeakReference<Context> contextRef;
         private final WeakReference<DecoderFactory<? extends ImageRegionDecoder>> decoderFactoryRef;
@@ -2906,6 +2948,8 @@ public class SubsamplingScaleImageView extends View {
         private Exception exception;
 
         TilesInitTask(SubsamplingScaleImageView view, Context context, DecoderFactory<? extends ImageRegionDecoder> decoderFactory, Uri source) {
+            generation = view.imageGeneration;
+            region = view.sRegion == null ? null : new Rect(view.sRegion);
             this.viewRef = new WeakReference<>(view);
             this.contextRef = new WeakReference<>(context);
             this.decoderFactoryRef = new WeakReference<DecoderFactory<? extends ImageRegionDecoder>>(decoderFactory);
@@ -2926,13 +2970,10 @@ public class SubsamplingScaleImageView extends View {
                     int sWidth = dimensions.x;
                     int sHeight = dimensions.y;
                     int exifOrientation = view.getExifOrientation(context, sourceUri);
-                    if (view.sRegion != null) {
-                        view.sRegion.left = Math.max(0, view.sRegion.left);
-                        view.sRegion.top = Math.max(0, view.sRegion.top);
-                        view.sRegion.right = Math.min(sWidth, view.sRegion.right);
-                        view.sRegion.bottom = Math.min(sHeight, view.sRegion.bottom);
-                        sWidth = view.sRegion.width();
-                        sHeight = view.sRegion.height();
+                    if (region != null) {
+                        if (!region.intersect(0, 0, sWidth, sHeight)) throw new IllegalArgumentException("Invalid image region");
+                        sWidth = region.width();
+                        sHeight = region.height();
                     }
                     return new int[]{sWidth, sHeight, exifOrientation};
                 }
@@ -2946,13 +2987,14 @@ public class SubsamplingScaleImageView extends View {
         @Override
         protected void onPostExecute(int[] xyo) {
             final SubsamplingScaleImageView view = viewRef.get();
-            if (view != null) {
-                if (decoder != null && xyo != null && xyo.length == 3) {
-                    view.onTilesInited(decoder, xyo[0], xyo[1], xyo[2]);
-                } else if (exception != null && view.onImageEventListener != null) {
-                    view.onImageEventListener.onImageLoadError(exception);
-                }
+            if (view == null || view.imageGeneration != generation || xyo == null) {
+                if (decoder != null && decoder.isReady()) decoder.recycle();
+                if (view != null && view.imageGeneration == generation && exception != null
+                        && view.onImageEventListener != null) view.onImageEventListener.onImageLoadError(exception);
+                return;
             }
+            view.sRegion = region;
+            view.onTilesInited(decoder, xyo[0], xyo[1], xyo[2]);
         }
     }
 
@@ -2960,14 +3002,20 @@ public class SubsamplingScaleImageView extends View {
      * Async task used to load images without blocking the UI thread.
      */
     private static class TileLoadTask extends AsyncTask<Void, Void, Bitmap> {
+        private final ReadWriteLock lock;
+        private final int generation;
         private final WeakReference<SubsamplingScaleImageView> viewRef;
-        private final WeakReference<ImageRegionDecoder> decoderRef;
+        private final ImageRegionDecoder decoder;
         private final WeakReference<Tile> tileRef;
         private Exception exception;
 
         TileLoadTask(SubsamplingScaleImageView view, ImageRegionDecoder decoder, Tile tile) {
             this.viewRef = new WeakReference<>(view);
-            this.decoderRef = new WeakReference<>(decoder);
+            this.decoder = decoder;
+            generation = view.imageGeneration;
+            lock = view.decoderLock;
+            view.fileSRect(tile.sRect, tile.fileSRect);
+            if (view.sRegion != null) tile.fileSRect.offset(view.sRegion.left, view.sRegion.top);
             this.tileRef = new WeakReference<>(tile);
             tile.loading = true;
         }
@@ -2976,27 +3024,18 @@ public class SubsamplingScaleImageView extends View {
         protected Bitmap doInBackground(Void... params) {
             try {
                 SubsamplingScaleImageView view = viewRef.get();
-                ImageRegionDecoder decoder = decoderRef.get();
                 Tile tile = tileRef.get();
-                if (decoder != null && tile != null && view != null && decoder.isReady() && tile.visible) {
-                    view.debug("TileLoadTask.doInBackground, tile.sRect=%s, tile.sampleSize=%d", tile.sRect, tile.sampleSize);
-                    view.decoderLock.readLock().lock();
+                if (tile != null && view != null && generation == view.imageGeneration && tile.visible) {
+                    lock.readLock().lock();
                     try {
-                        if (decoder.isReady()) {
-                            // Update tile's file sRect according to rotation
-                            view.fileSRect(tile.sRect, tile.fileSRect);
-                            if (view.sRegion != null) {
-                                tile.fileSRect.offset(view.sRegion.left, view.sRegion.top);
-                            }
-                            return decoder.decodeRegion(tile.fileSRect, tile.sampleSize);
-                        } else {
-                            tile.loading = false;
+                        if (generation == view.imageGeneration && tile.visible && decoder.isReady()) {
+                            Bitmap decoded = decoder.decodeRegion(tile.fileSRect, tile.sampleSize);
+                            if (decoded == null) throw new IllegalStateException("Decoder returned an empty tile");
+                            return decoded;
                         }
                     } finally {
-                        view.decoderLock.readLock().unlock();
+                        lock.readLock().unlock();
                     }
-                } else if (tile != null) {
-                    tile.loading = false;
                 }
             } catch (Exception e) {
                 Log.e(TAG, "Failed to decode tile", e);
@@ -3010,16 +3049,22 @@ public class SubsamplingScaleImageView extends View {
 
         @Override
         protected void onPostExecute(Bitmap bitmap) {
-            final SubsamplingScaleImageView subsamplingScaleImageView = viewRef.get();
+            final SubsamplingScaleImageView view = viewRef.get();
             final Tile tile = tileRef.get();
-            if (subsamplingScaleImageView != null && tile != null) {
-                if (bitmap != null) {
-                    tile.bitmap = bitmap;
-                    tile.loading = false;
-                    subsamplingScaleImageView.onTileLoaded();
-                } else if (exception != null && subsamplingScaleImageView.onImageEventListener != null) {
-                    subsamplingScaleImageView.onImageEventListener.onTileLoadError(exception);
-                }
+            if (view == null || tile == null || generation != view.imageGeneration || !tile.visible) {
+                if (bitmap != null) bitmap.recycle();
+                if (tile != null) tile.loading = false;
+                return;
+            }
+            tile.loading = false;
+            if (bitmap != null) {
+                tile.bitmap = bitmap;
+                view.onTileLoaded();
+            } else if (exception != null) {
+                if (view.onImageEventListener != null) view.onImageEventListener.onTileLoadError(exception);
+            } else {
+                // A skipped tile can become visible again between background and main-thread callbacks.
+                view.refreshRequiredTiles(true);
             }
         }
     }
@@ -3028,6 +3073,7 @@ public class SubsamplingScaleImageView extends View {
      * Async task used to load bitmap without blocking the UI thread.
      */
     private static class BitmapLoadTask extends AsyncTask<Void, Void, Integer> {
+        private final int generation;
         private final WeakReference<SubsamplingScaleImageView> viewRef;
         private final WeakReference<Context> contextRef;
         private final WeakReference<DecoderFactory<? extends ImageDecoder>> decoderFactoryRef;
@@ -3037,6 +3083,7 @@ public class SubsamplingScaleImageView extends View {
         private Exception exception;
 
         BitmapLoadTask(SubsamplingScaleImageView view, Context context, DecoderFactory<? extends ImageDecoder> decoderFactory, Uri source, boolean preview) {
+            generation = view.imageGeneration;
             this.viewRef = new WeakReference<>(view);
             this.contextRef = new WeakReference<>(context);
             this.decoderFactoryRef = new WeakReference<DecoderFactory<? extends ImageDecoder>>(decoderFactory);
@@ -3069,7 +3116,9 @@ public class SubsamplingScaleImageView extends View {
         @Override
         protected void onPostExecute(Integer orientation) {
             SubsamplingScaleImageView subsamplingScaleImageView = viewRef.get();
-            if (subsamplingScaleImageView != null) {
+            if (subsamplingScaleImageView == null || generation != subsamplingScaleImageView.imageGeneration) {
+                if (bitmap != null) bitmap.recycle();
+            } else {
                 if (bitmap != null && orientation != null) {
                     if (preview) {
                         subsamplingScaleImageView.onPreviewLoaded(bitmap);
@@ -3093,7 +3142,7 @@ public class SubsamplingScaleImageView extends View {
         private int sampleSize;
         private Bitmap bitmap;
         private boolean loading;
-        private boolean visible;
+        private volatile boolean visible;
 
         // Volatile fields instantiated once then updated before use to reduce GC.
         private Rect vRect;

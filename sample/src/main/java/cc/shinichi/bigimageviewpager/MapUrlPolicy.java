@@ -21,10 +21,19 @@ final class MapUrlPolicy {
     }
 
     static boolean isPageUrl(String url) {
-        try {
-            URI uri = new URI(url);
-            return isAllowed(new URI(uri.getScheme(), uri.getAuthority(), uri.getPath(), uri.getQuery(), null).toString());
-        } catch (Exception error) { return false; }
+        if (url == null) return false;
+        int hash = url.indexOf('#');
+        if (!isAllowed(hash < 0 ? url : url.substring(0, hash))) return false;
+        try { return new URI(url).getHost() != null; }
+        catch (Exception error) { return false; }
+    }
+
+    // Remote strategy entries name web sites, never device-local hosts or IP literals.
+    static boolean isSourceUrl(String url) {
+        if (!isPageUrl(url)) return false;
+        String host = URI.create(url).getHost().toLowerCase(java.util.Locale.ROOT);
+        return host.matches("[a-z0-9.-]+\\.[a-z]{2,63}") && !host.endsWith(".localhost")
+                && !host.endsWith(".local") && !host.endsWith(".internal");
     }
 
     static boolean isAutomaticPage(City city, String url) {

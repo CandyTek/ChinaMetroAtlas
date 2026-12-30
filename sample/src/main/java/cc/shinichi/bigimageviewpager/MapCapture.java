@@ -26,18 +26,20 @@ final class MapCapture {
         void onFailure();
     }
 
-    static void capture(WebView view, String script, String renderScript, String selector, Executor executor,
+    static void capture(WebView view, String script, String renderScript, String selector, String renderer, Executor executor,
                         MapStorage.Cancellation cancelled, Callback callback) {
         // Let the live map finish its initial layout before cloning it for rendering.
         view.postDelayed(() -> {
             if (cancelled.isCancelled()) return;
-            if ("svg.subway-content".equals(selector) || "div#station-ele".equals(selector)) {
-                String javascript = renderScript.replace("__SELECTOR__", JSONObject.quote(selector))
-                        .replace("__PIXEL_BUDGET__", Long.toString(pixelBudget(view)));
+            if ("svg".equals(renderer) || "routes".equals(renderer) || "export".equals(renderer)) {
+                String javascript = renderScript.replace("__RENDERER__", JSONObject.quote(renderer))
+                        .replace("__PIXEL_BUDGET__", Long.toString(pixelBudget(view.getContext())))
+                        .replace("__SELECTOR__", JSONObject.quote(selector));
                 view.evaluateJavascript(javascript, ignored -> pollRender(view, 0, executor, cancelled, callback));
                 return;
             }
-            view.evaluateJavascript(script.replace("__SELECTOR__", JSONObject.quote(selector)), result -> {
+            view.evaluateJavascript(script.replace("__INCLUDE_PARENT__", Boolean.toString("parent".equals(renderer)))
+                    .replace("__SELECTOR__", JSONObject.quote(selector)), result -> {
                 if (cancelled.isCancelled()) return;
                 try {
                     JSONObject bounds = new JSONObject(result);
@@ -49,10 +51,10 @@ final class MapCapture {
         }, SCRIPT_DELAY_MS);
     }
 
-    private static long pixelBudget(WebView view) {
+    static long pixelBudget(Context context) {
         Runtime runtime = Runtime.getRuntime();
         long available = runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory());
-        ActivityManager manager = (ActivityManager) view.getContext().getSystemService(Context.ACTIVITY_SERVICE);
+        ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
         long limit = manager != null && manager.isLowRamDevice() ? 3_000_000L : 12_000_000L;
         return Math.max(1, Math.min(limit, available / 12));
     }
@@ -157,7 +159,7 @@ final class MapCapture {
         if (cancelled.isCancelled()) return;
         Bitmap bitmap = null;
         try {
-            CaptureSize size = CaptureSize.calculate(width, height, pixelBudget(view));
+            CaptureSize size = CaptureSize.calculate(width, height, pixelBudget(view.getContext()));
             bitmap = Bitmap.createBitmap(size.width, size.height, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
             canvas.drawColor(Color.WHITE);

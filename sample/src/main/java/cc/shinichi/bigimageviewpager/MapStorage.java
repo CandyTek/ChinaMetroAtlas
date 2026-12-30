@@ -9,12 +9,14 @@ import android.system.ErrnoException;
 import android.system.Os;
 
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InterruptedIOException;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Arrays;
 
 final class MapStorage {
     private static final long MAX_BYTES = 64L * 1024 * 1024;
@@ -35,7 +37,7 @@ final class MapStorage {
 
     static void migrateLegacyMap(Context context) {
         File legacy = new File(context.getFilesDir(), "subway-map.img");
-        File target = mapFile(context, City.GUANGZHOU);
+        File target = new File(new File(context.getFilesDir(), "maps"), City.DEFAULT_ID + ".img");
         if (legacy.isFile() && !target.exists()) {
             File parent = target.getParentFile();
             if (parent != null && (parent.isDirectory() || parent.mkdirs())) legacy.renameTo(target);
@@ -73,13 +75,26 @@ final class MapStorage {
 
     private static void commit(Context context, City city, File temporary, Cancellation cancelled) throws IOException {
         checkCancelled(cancelled);
-        validateImage(temporary);
         File target = mapFile(context, city);
+        // Keep a previously validated map and its complete tile index on an identical download.
+        if (target.length() == temporary.length() && MapTileCache.indexed(context.getCacheDir(), target)
+                && identical(target, temporary, cancelled)) return;
         File directory = target.getParentFile();
         if (directory == null || (!directory.isDirectory() && !directory.mkdirs())) throw new IOException("Cannot create map directory");
-        checkCancelled(cancelled);
-        try { Os.rename(temporary.getAbsolutePath(), target.getAbsolutePath()); }
-        catch (ErrnoException error) { throw new IOException("Cannot save map", error); }
+        validateAndReplace(temporary, target, context.getCacheDir(), cancelled);
+    }
+
+    private static boolean identical(File first, File second, Cancellation cancelled) throws IOException {
+        try (FileInputStream a = new FileInputStream(first); FileInputStream b = new FileInputStream(second)) {
+            byte[] left = new byte[65536], right = new byte[left.length];
+            for (;;) {
+                checkCancelled(cancelled);
+                int count = a.read(left);
+                if (count != b.read(right)) return false;
+                if (count < 0) return true;
+                if (!Arrays.equals(left, right)) return false;
+            }
+        }
     }
 
     private static void downloadTo(File file, String initialUrl, String referer, String userAgent, String cookie,
@@ -141,7 +156,8 @@ final class MapStorage {
     }
 
     @SuppressWarnings("deprecation")
-    private static void validateImage(File file) throws IOException {
+    private static void validateAndReplace(File file, File target, File cacheDir, Cancellation cancelled) throws IOException {
+        if (file.length() > MAX_BYTES) throw new IOException("Map too large");
         BitmapRegionDecoder decoder = BitmapRegionDecoder.newInstance(file.getAbsolutePath(), false);
         if (decoder == null) throw new IOException("Invalid map image");
         try {
@@ -149,13 +165,28 @@ final class MapStorage {
             if (decoder.getWidth() < 800 || decoder.getHeight() < 600) {
                 throw new IOException("Map image too small");
             }
+            if (Math.max(decoder.getWidth(), decoder.getHeight()) > 65535
+                    || (long) decoder.getWidth() * decoder.getHeight() > 500_000_000L) {
+                throw new IOException("Map dimensions too large");
+            }
             BitmapFactory.Options options = new BitmapFactory.Options();
-            int sample = 1;
-            while (Math.max(decoder.getWidth(), decoder.getHeight()) / sample > 256) sample *= 2;
-            options.inSampleSize = sample;
-            Bitmap preview = decoder.decodeRegion(new Rect(0, 0, decoder.getWidth(), decoder.getHeight()), options);
+            int width = decoder.getWidth(), height = decoder.getHeight();
+            options.inSampleSize = MapTileCache.previewSample(width, height);
+            Rect bounds = new Rect(0, 0, width, height);
+            Bitmap preview;
+            try {
+                preview = decoder.decodeRegion(bounds, options);
+            } catch (OutOfMemoryError lowMemory) {
+                while (Math.max(width, height) / options.inSampleSize > 256) options.inSampleSize *= 2;
+                preview = decoder.decodeRegion(bounds, options);
+            }
             if (preview == null) throw new IOException("Cannot decode map");
-            preview.recycle();
+            checkCancelled(cancelled);
+            try { Os.rename(file.getAbsolutePath(), target.getAbsolutePath()); }
+            catch (ErrnoException error) { throw new IOException("Cannot save map", error); }
+            MapTileCache cache = MapTileCache.prepare(cacheDir, target, width, height);
+            if (cache != null) cache.preview(preview, options.inSampleSize);
+            else preview.recycle();
         } finally {
             decoder.recycle();
         }

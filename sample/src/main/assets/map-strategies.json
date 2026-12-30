@@ -1,0 +1,132 @@
+{
+  "schema": 1,
+  "version": 1,
+  "cities": [
+    {
+      "id": "guangzhou",
+      "label": "广州",
+      "sourceUrl": "https://cs.gzmtr.com/",
+      "mode": "page",
+      "section": ".section",
+      "heading": ".section_title",
+      "keywords": "线网,线路",
+      "link": "a.lnk_dl[href]",
+      "selector": "img"
+    },
+    {
+      "id": "shenzhen",
+      "label": "深圳",
+      "sourceUrl": "https://www.szmc.net/shentieyunying/yunyingfuwu/szsgdjtyyxlwlt/",
+      "mode": "page",
+      "selector": ".tablenews img, .viewer_R img"
+    },
+    {
+      "id": "beijing",
+      "label": "北京",
+      "sourceUrl": "https://www.bjmoa.cn/viewPhoto_343.html",
+      "mode": "page",
+      "selector": "#xlthtml img, .docs-pictures img"
+    },
+    {
+      "id": "chengdu",
+      "label": "成都",
+      "sourceUrl": "https://www.chengdurail.com/ckfw/xlt.htm",
+      "mode": "page",
+      "selector": ".lineMap img"
+    },
+    {
+      "id": "chongqing",
+      "label": "重庆",
+      "sourceUrl": "https://www.cqmetro.cn/yyt/",
+      "mode": "page",
+      "selector": "img.line-main-image"
+    },
+    {
+      "id": "wuhan",
+      "label": "武汉",
+      "sourceUrl": "https://www.wuhanrt.com/metro-operation.html",
+      "mode": "embedded",
+      "frame": "iframe[src*=\"whrtMap\"], iframe[src*=\"index-subway-line\"]",
+      "exportButton": ".map-download button",
+      "property": "metroLineDownloadUrl"
+    },
+    {
+      "id": "hangzhou",
+      "label": "杭州",
+      "sourceUrl": "https://www.hzmetro.com/map.aspx#/operation/networkMap",
+      "mode": "render",
+      "selector": "svg.subway-content",
+      "renderer": "svg",
+      "frame": "iframe[src*=\"subway\"], iframe[src*=\"map\"], iframe[src*=\"line\"]"
+    },
+    {
+      "id": "xian",
+      "label": "西安",
+      "sourceUrl": "https://www.xianrail.com/metroRoute",
+      "mode": "api",
+      "endpoint": "https://www.xianrail.com/metro-project.json",
+      "renderer": "network",
+      "recordsKey": "data",
+      "contentKey": "content",
+      "imageKey": "filePath",
+      "selector": "#bigImg"
+    },
+    {
+      "id": "zhengzhou",
+      "label": "郑州",
+      "sourceUrl": "https://api.zzmetro.com/lines/map",
+      "homeUrl": "https://www.zzmetro.com/list/26",
+      "mode": "render",
+      "selector": "div#station-ele",
+      "renderer": "routes"
+    },
+    {
+      "id": "tianjin",
+      "label": "天津",
+      "sourceUrl": "https://www.tjgdjt.com/channels/19.html",
+      "mode": "article",
+      "articles": ".rcyj li a[href*=\"/contents/19/\"]",
+      "selector": ".document-content img"
+    },
+    {
+      "id": "ningbo",
+      "label": "宁波",
+      "sourceUrl": "http://www.nbmetro.com/fast-track.php",
+      "mode": "render",
+      "selector": "div.mian.por",
+      "renderer": "parent"
+    },
+    {
+      "id": "hefei",
+      "label": "合肥",
+      "sourceUrl": "https://www.hfgdjt.com/#/listContentTMPL?classId=58&parentId=53&classType=list&activeIndex=3",
+      "mode": "manual",
+      "selector": ".rich-text-contents img.wscnph",
+      "hint": "长按下方线路图保存。找不到时，在“运营服务”中选择“轨道网络图”。"
+    },
+    {
+      "id": "shanghai",
+      "label": "上海",
+      "sourceUrl": "https://service.shmetro.com/skin/map/shmetro-map.jpg",
+      "mode": "direct"
+    },
+    {
+      "id": "nanjing",
+      "label": "南京",
+      "sourceUrl": "https://www.njmetro.com.cn/njdtweb/dtweb/images/map_new.jpg",
+      "mode": "direct"
+    },
+    {
+      "id": "suzhou",
+      "label": "苏州",
+      "sourceUrl": "https://www.sz-mtr.com/images/%E8%8B%8F%E5%B7%9E%E8%BD%A8%E9%81%93%E4%BA%A4%E9%80%9A%E8%B7%AF%E7%BA%BF%E5%9B%BE.jpg",
+      "mode": "direct"
+    },
+    {
+      "id": "changsha",
+      "label": "长沙",
+      "sourceUrl": "https://www.hncsmtr.com/webapp/dt/images/yxxlt.jpg",
+      "mode": "direct"
+    }
+  ]
+}

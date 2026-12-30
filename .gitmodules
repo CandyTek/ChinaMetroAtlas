@@ -1,0 +1,4 @@
+[submodule "github-rc-updater-android"]
+	path = github-rc-updater-android
+	url = https://github.com/CandyTek/github-rc-updater-android.git
+	branch = main

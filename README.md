@@ -1,48 +1,58 @@
 # 中国城市地铁线路图
 
-地铁线路图离线查看软件，支持广州、深圳、北京、成都、重庆、武汉、杭州、西安、郑州、天津、宁波、合肥、上海、南京、苏州、长沙。
+在 Android 手机上下载各城市的地铁线路图，没网时也能查站名和换乘。支持 Android 5.0 及以上系统。地图保存在应用私有目录，无需存储权限。
 
-> 收录大于 250km 地铁总里程的城市，青岛地铁官网暂时不可访问。
+[下载正式版](https://github.com/CandyTek/ChinaMetroAtlas/releases/latest) · [维护地图获取规则](doc/strategies.md)
 
-无需存储权限。更新地图需要网络权限，地图保存在本地，可离线查看。
+| 选择城市 | 放大查看 | 设置 |
+| --- | --- | --- |
+| ![选择城市并下载线路图](doc/01.webp) | ![放大查看广州地铁站名](doc/02.webp) | ![分别管理规则更新与应用更新](doc/03.webp) |
 
-支持 Android 5.0+（API 21）。
+## 使用方法
 
-[安装包下载](https://github.com/CandyTek/ChinaMetroAtlas/releases/latest)
+1. 首次打开，选择城市，点 **下载线路图**。合肥会进入官网，长按图后选 **保存为合肥地图**。
+2. 在地图上双击放大或还原，双指缩放，单指拖动。底部可缩小、查看全图、放大或进入全屏。轻点地图可隐藏或显示工具栏。
+3. 点左上角城市名换城市。绿点表示已经下载，重新打开应用时会回到上次的城市。
+4. 点 **更新地图** 获取该城市的新图。自动下载失败时可以重试，或去官网长按图片保存。动态图可以尝试 **保存页面**。取消或失败都会保留已有地图。
 
-`library2` 只保留单张大图浏览组件 `SubsamplingScaleImageView`，支持分块解码、拖动、双指缩放和双击缩放。已移除 ViewPager、Fragment、预览 Activity、下载和 Glide；Gradle 仅额外依赖 AndroidX 注解、ExifInterface。
+## 三种更新分别做什么
 
-构建当前应用：`./gradlew :sample:assembleDebug`（JDK 17）。
+| 入口 | 作用 | 默认行为 |
+| --- | --- | --- |
+| 地图页的 **更新地图** | 下载当前城市的线路图 | 用户手动发起 |
+| 设置里的 **地图获取规则** | 同步城市列表、网址、选择器和获取方式 | 开启后台更新，可点 **立即检查** |
+| 设置里的 **应用更新** | 从 GitHub Releases 检查 APK 新版本 | 启动检查默认关闭，可选每天或每周，安装需要用户确认 |
 
-顶部按钮和长按菜单均可切换城市；记住上次选择。每个城市的地图分别保存于内部目录 `files/maps/<city-id>.img`，更新或切换城市不会覆盖其他城市。缺少当前城市地图时，必须更新、切换城市或退出。
+地图网站改版后，维护者可以在 [GitHub Actions](https://github.com/CandyTek/ChinaMetroAtlas/actions/workflows/map-strategies.yml) 选择城市并发布新规则。已支持规则同步的客户端会在下次检查时采用新规则。已有离线地图保持原样。
 
-更新策略由 `City.java` 配置，页面提取逻辑位于 `sample/src/main/assets/find-map.js`：
+## 支持的城市
 
-| 策略 | 城市 |
+| 获取方式 | 城市与处理细节 |
 | --- | --- |
-| 查找网页中的原图或下载链接 | 广州、深圳、北京、成都、重庆（仅主线路图，忽略海报） |
-| 查询官方最新地图元数据，优先下载正文中的 HTTPS 原图 | 西安（避免等待整站应用加载及失效的旧图片路径） |
-| 查找嵌入页中的官方地图下载地址 | 武汉 |
-| 按发布日期打开最新文章，再提取原图 | 天津 |
-| 渲染 SVG/DOM 为 PNG 大图 | 杭州 `svg.subway-content`、郑州 `div#station-ele`、宁波 `div.mian.por`（包含父元素背景） |
-| 直接下载指定图片 | 上海、南京、苏州、长沙 |
-| 提示用户在官网找到图片后长按保存 | 合肥 |
+| 从网页提取原图或下载地址 | 广州、深圳、北京、成都、重庆。重庆只取主线路图，跳过海报 |
+| 读取官方地图元数据 | 西安优先使用正文中的 HTTPS 原图。接口仅提供线路坐标时，在本地绘制线网图 |
+| 查找嵌入页中的下载地址或导出按钮 | 武汉 |
+| 按发布日期打开最新文章，提取原图 | 天津 |
+| 渲染 SVG 或页面元素 | 杭州保留 SVG 的标注位置，郑州合成完整线路和站点，宁波包含父元素背景 |
+| 直接下载图片 | 上海、南京、苏州、长沙 |
+| 官网长按保存 | 合肥，入口在运营服务的轨道网络图 |
 
-所有城市均提供官网按钮、可编辑地址栏和长按图片保存；自动更新失败后可自行浏览 HTTP/HTTPS 网站并将图片保存为当前城市地图。“保存页面”优先渲染配置中的地图元素，未配置时选择 SVG、画布或整页。仅接受 HTTP/HTTPS 下载，不提供本地文件访问或 JavaScript 原生接口；跨域重定向不携带原站 Cookie。下载最大 64 MiB，验证图片后才原子替换旧地图。
+## 构建与验证
 
-杭州使用 JavaScript 将 SVG 转为 PNG，保留原始坐标和变换，避免线路编号偏移；郑州使用官网路线数据重绘完整线路，再与站点文字及换乘图标合成，包含屏幕外和负坐标区域。DOM 合成使用随应用打包的 html2canvas 1.4.1（MIT，见 `sample/src/main/assets/vendor/html2canvas-LICENSE.txt`），无需临时访问 CDN。其他页面保留 WebView 文档绘制。
+使用 JDK 17 或 21、Android SDK 35 和仓库自带的 Gradle Wrapper。首次克隆需要拉取 RC Updater 子模块。Windows 可把下面命令中的 `./gradlew` 换为 `.\gradlew.bat`。
 
-渲染按可用内存限制输出像素数量（通常最多 1200 万像素，低内存设备最多 300 万，最长边 8192）。JavaScript 生成的 PNG 分块传到私有临时文件，验证后原子替换当前城市地图，不在 Java 层再分配整张位图。网站结构或站点的 JavaScript/WebView 兼容性变化时，可使用手动保存或调整提取规则。
+```sh
+git submodule update --init --recursive
+./gradlew :sample:assembleDebug :sample:assembleRelease
+./gradlew :sample:testDebugUnitTest :updater:testDebugUnitTest :sample:lintDebug
+node sample/src/test/js/find-map.test.js
+node --test tools/update-strategy.test.js
+```
 
-关闭更新页时，清理 WebView 的内存和磁盘网页缓存、浏览历史、Cookie、网站存储、表单数据及 HTTP 认证记录，并销毁 WebView。已下载的地图保留在应用私有目录中。
+- `:sample` 是当前应用。调试包在 `sample/build/outputs/apk/debug/sample-debug.apk`，包名带 `.debug`，可与正式版共存。正式版包名为 `com.xiaoming.gzmetro`。发布前请使用原签名证书签署正式包。
+- `:library2` 提供单张大图浏览器。缩放时预加载目标区域，按内存预算复用附近的图块。首次打开大图时会在后台建立图块缓存，准备完成前可能短暂显示较低清晰度的图。
+- `:updater` 来自独立子模块 [RC Updater Android](https://github.com/CandyTek/github-rc-updater-android)，随包提供 Apache 2.0 许可和 NOTICE。[PNGJ](sample/src/main/assets/vendor/pngj-NOTICE.txt) 用于逐行切分 PNG，[html2canvas](sample/src/main/assets/vendor/html2canvas-LICENSE.txt) 用于合成网页中的地图。
+- 每个城市的文件是 `files/maps/<id>.img`。下载上限 64 MiB，验证可解码后再原子替换。图块缓存可随时清理，按约 160 MiB 总预算回收。清除应用数据或卸载会删除离线地图。
+- 自动提取与手动浏览仅使用 HTTP(S)，不开放本地文件访问或 JavaScript 原生接口。跨域重定向不携带原站 Cookie。退出更新页时清理 WebView 缓存、浏览记录和网站存储。
 
-验证：`./gradlew :sample:testDebugUnitTest :sample:assembleRelease`；
-
-JS 提取逻辑：`node sample/src/test/js/find-map.test.js`。
-
-渲染集成验证：在专用测试 WebView 中，将其 DevTools socket 转发至 `localhost:9224` 后，运行 `node sample/src/test/js/render-map.browser-test.js`（Node.js 22+，可用 `METRO_CDP_URL` 指定调试地址）。该测试会替换测试页面，检查 SVG 编号位置、郑州线路与站点对齐、屏幕外完整性及低内存像素限制。
-
-
-| | |
-|--|-|
-| ![01.webp](doc/01.webp) | ![02.webp](doc/02.webp) | 
+[规则字段、发布步骤和设备验证](doc/strategies.md)

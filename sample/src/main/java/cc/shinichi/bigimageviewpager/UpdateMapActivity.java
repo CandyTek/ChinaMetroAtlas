@@ -5,7 +5,6 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Bitmap;
-import android.graphics.Color;
 import android.net.http.SslError;
 import android.net.http.SslCertificate;
 import android.os.Bundle;
@@ -28,8 +27,7 @@ import android.webkit.WebViewClient;
 import android.webkit.WebViewDatabase;
 import android.widget.Button;
 import android.widget.EditText;
-import android.widget.HorizontalScrollView;
-import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -49,11 +47,15 @@ import java.util.concurrent.Future;
 public class UpdateMapActivity extends Activity {
     private City city;
     private WebView webView;
+    private View automatic, manualControls, manualButton, restart;
+    private TextView progressTitle;
+    private String userAgent = desktopAgent("120.0.0.0");
     private TextView status;
     private EditText address;
     private Button retry;
     private ProgressBar progressBar;
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final Handler timeout = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
     private Future<?> download;
     private boolean busy;
@@ -82,63 +84,99 @@ public class UpdateMapActivity extends Activity {
     }
 
     @Override
-    @SuppressLint("SetJavaScriptEnabled")
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        city = City.fromId(getIntent().getStringExtra("city"));
-        LinearLayout layout = new LinearLayout(this);
-        layout.setOrientation(LinearLayout.VERTICAL);
-        layout.setBackgroundColor(Color.WHITE);
-        LinearLayout actions = new LinearLayout(this);
-        addButton(actions, R.string.close_update, this::finish);
-        retry = addButton(actions, R.string.retry_update, this::startUpdate);
-        addButton(actions, R.string.official_home, () -> browse(city.homeUrl(), true));
-        addButton(actions, R.string.save_page, () -> {
+        city = App.strategies(this).catalog().get(getIntent().getStringExtra("city"));
+        setContentView(R.layout.activity_update_map);
+        ((TextView) findViewById(R.id.screen_title)).setText(getString(
+                MapStorage.mapFile(this, city).isFile() ? R.string.update_city : R.string.download_city, city.label));
+        ((TextView) findViewById(R.id.source)).setText(getString(R.string.source_site, java.net.URI.create(city.sourceUrl).getHost()));
+        ((TextView) findViewById(R.id.help)).setText(manualHelp());
+        automatic = findViewById(R.id.automatic);
+        manualControls = findViewById(R.id.manual_controls);
+        manualButton = findViewById(R.id.manual);
+        manualButton.setOnClickListener(v -> openManual());
+        findViewById(R.id.back).setOnClickListener(v -> finish());
+        retry = findViewById(R.id.retry);
+        retry.setOnClickListener(v -> startUpdate());
+        restart = findViewById(R.id.restart);
+        restart.setOnClickListener(v -> startUpdate());
+        findViewById(R.id.home).setOnClickListener(v -> browse(city.homeUrl(), true));
+        findViewById(R.id.save).setOnClickListener(v -> {
             if (!busy) new AlertDialog.Builder(this).setMessage(getString(R.string.confirm_capture, city.label))
                     .setPositiveButton(R.string.save_map, (d, w) -> captureMap(city.selector))
                     .setNegativeButton(android.R.string.cancel, null).show();
         });
-        HorizontalScrollView actionScroll = new HorizontalScrollView(this);
-        actionScroll.addView(actions);
-        layout.addView(actionScroll);
-        LinearLayout navigation = new LinearLayout(this);
-        address = new EditText(this);
-        address.setSingleLine(true);
-        address.setInputType(android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_VARIATION_URI);
+        address = findViewById(R.id.address);
         address.setText(city.sourceUrl);
-        navigation.addView(address, new LinearLayout.LayoutParams(0, -2, 1f));
-        addButton(navigation, R.string.go_to_url, () -> {
-            String url = address.getText().toString().trim();
-            if (!url.matches("(?i)^https?://.*")) url = "https://" + url;
-            if (!MapUrlPolicy.isPageUrl(url)) { Toast.makeText(this, R.string.invalid_url, Toast.LENGTH_SHORT).show(); return; }
-            ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(), 0);
-            address.clearFocus();
-            browse(url, true);
-        });
-        layout.addView(navigation);
-        TextView help = new TextView(this);
-        help.setText(getString(R.string.manual_save_help, city.label));
-        help.setTextColor(Color.DKGRAY);
-        layout.addView(help);
-        status = new TextView(this);
-        status.setTextColor(Color.BLACK);
-        int padding = (int) (8 * getResources().getDisplayMetrics().density);
-        status.setPadding(padding, padding, padding, padding);
-        layout.addView(status);
-        progressBar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
-        progressBar.setMax(100);
-        layout.addView(progressBar, new LinearLayout.LayoutParams(-1, -2));
+        address.setOnEditorActionListener((view, action, event) -> { go(); return true; });
+        findViewById(R.id.go).setOnClickListener(v -> go());
+        progressTitle = findViewById(R.id.progress_title);
+        status = findViewById(R.id.status);
+        progressBar = findViewById(R.id.progress);
+        startUpdate();
+    }
+
+    private void go() {
+        String url = address.getText().toString().trim();
+        if (!url.matches("(?i)^https?://.*")) url = "https://" + url;
+        if (!MapUrlPolicy.isPageUrl(url)) {
+            Toast.makeText(this, R.string.invalid_url, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        ((InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(address.getWindowToken(), 0);
+        address.clearFocus();
+        browse(url, true);
+    }
+
+    private void showBrowser(boolean visible) {
+        if (webView != null) webView.setImportantForAccessibility(visible
+                ? View.IMPORTANT_FOR_ACCESSIBILITY_AUTO : View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        if (visible || busy) timeout.removeCallbacksAndMessages(null);
+        manualControls.setVisibility(visible ? View.VISIBLE : View.GONE);
+        restart.setVisibility(visible ? View.VISIBLE : View.GONE);
+        automatic.setVisibility(visible ? View.GONE : View.VISIBLE);
+        manualButton.setVisibility(busy ? View.GONE : View.VISIBLE);
+        retry.setVisibility(View.GONE);
+        progressTitle.setText(getString(R.string.request_map, city.label));
+    }
+
+    private void openManual() {
+        if (busy) return;
+        boolean usePage = webView != null && !pageFailed && MapUrlPolicy.isPageUrl(webView.getUrl());
+        if (!usePage) {
+            browse(pageFailed || city.mode == City.Mode.DIRECT ? city.homeUrl() : city.sourceUrl, true);
+            return;
+        }
+        pageGeneration++;
+        handler.removeCallbacksAndMessages(null);
+        browserDownloadPending = false;
+        manualMode = true;
+        showManualHelp();
+    }
+
+    private static String desktopAgent(String version) {
+        return "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/"
+                + version + " Safari/537.36";
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private void ensureBrowser() {
+        if (webView != null) return;
         WebViewMetricsCleanup.onWebViewOpened();
+        if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);
         webView = new WebView(this);
-        layout.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1f));
-        setContentView(layout);
+        ((FrameLayout) findViewById(R.id.page)).addView(webView, 0, new FrameLayout.LayoutParams(-1, -1));
         WebSettings settings = webView.getSettings();
         // Several official sites redirect mobile user agents to a homepage without the map.
         java.util.regex.Matcher chrome = java.util.regex.Pattern.compile("Chrome/([0-9.]+)")
                 .matcher(settings.getUserAgentString());
         String version = chrome.find() ? chrome.group(1) : "120.0.0.0";
-        settings.setUserAgentString("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/"
-                + version + " Safari/537.36");
+        userAgent = desktopAgent(version);
+        settings.setUserAgentString(userAgent);
+        // Fixed-coordinate labels must use the diagram's own font sizes. Users can
+        // still pinch to enlarge the entire site and the saved map.
+        if (city.mode == City.Mode.RENDER) settings.setTextZoom(100);
         settings.setJavaScriptEnabled(true);
         settings.setDomStorageEnabled(true);
         settings.setAllowFileAccess(false);
@@ -197,7 +235,7 @@ public class UpdateMapActivity extends Activity {
                 if (!busy) showPageProgress();
             }
             @Override public void onPageFinished(WebView view, String url) {
-                if (destroyed || busy || pageFailed) return;
+                if (destroyed || busy || pageFailed || !MapUrlPolicy.isPageUrl(url)) return;
                 if (browserDownloadPending && MapUrlPolicy.isAutomaticPage(city, url)) {
                     searching = true;
                     progressBar.setIndeterminate(true);
@@ -209,7 +247,14 @@ public class UpdateMapActivity extends Activity {
                     }, 1500);
                     return;
                 }
-                if (manualMode || !MapUrlPolicy.isAutomaticPage(city, url)) { showManualHelp(); return; }
+                if (manualMode) {
+                    showManualHelp();
+                    if (city.mode == City.Mode.MANUAL && !city.selector.isEmpty() && city.sourceUrl.equals(url)) {
+                        revealManualMap(pageGeneration, 0);
+                    }
+                    return;
+                }
+                if (!MapUrlPolicy.isAutomaticPage(city, url)) { showFailure(R.string.map_link_missing); return; }
                 searching = true;
                 progressBar.setIndeterminate(true);
                 status.setText(R.string.map_link_searching);
@@ -233,21 +278,9 @@ public class UpdateMapActivity extends Activity {
         });
         try {
             findMapScript = readScript("find-map.js");
-            captureScript = readScript("prepare-map-capture.js");
-            renderScript = readScript("vendor/html2canvas-1.4.1.min.js") + "\n" + readScript("render-map.js");
-            startUpdate();
         } catch (IOException error) {
             Log.w("MapUpdate", "Unable to load extraction scripts", error);
-            showFailure(R.string.map_update_failed);
         }
-    }
-
-    private Button addButton(LinearLayout parent, int text, Runnable action) {
-        Button button = new Button(this);
-        button.setText(text);
-        button.setOnClickListener(view -> action.run());
-        parent.addView(button);
-        return button;
     }
 
     private boolean navigate(String url) {
@@ -266,35 +299,57 @@ public class UpdateMapActivity extends Activity {
 
     private void startUpdate() {
         if (busy) return;
+        timeout.removeCallbacksAndMessages(null);
+        pageFailed = false;
+        pageGeneration++;
+        handler.removeCallbacksAndMessages(null);
         automaticNavigations = 0;
         browserDownloadPending = false;
         manualMode = city.mode == City.Mode.MANUAL;
         if (city.mode == City.Mode.API) {
-            resolveXianMap();
+            resolveMetadata();
         } else if (city.mode == City.Mode.DIRECT) {
             address.setText(city.sourceUrl);
             downloadMap(city.sourceUrl);
         } else {
+            if (!manualMode) startBrowserTimeout();
             browse(city.sourceUrl, manualMode);
-            if (city.mode == City.Mode.MANUAL) new AlertDialog.Builder(this)
-                    .setTitle(city.label).setMessage(R.string.hefei_manual_hint)
-                    .setPositiveButton(android.R.string.ok, null).show();
         }
     }
 
-    private void resolveXianMap() {
+    private void startBrowserTimeout() {
+        timeout.postDelayed(() -> {
+            if (destroyed || busy || manualMode || pageFailed) return;
+            webView.stopLoading();
+            showFailure(R.string.map_link_missing);
+        }, 45_000);
+    }
+
+    private void resolveMetadata() {
         beginSave(R.string.map_link_searching);
         progressBar.setIndeterminate(true);
-        String agent = webView.getSettings().getUserAgentString();
         download = executor.submit(() -> {
             try {
-                String url = XianMapSource.resolve(agent, () -> destroyed);
+                JSONObject response = MetadataSource.fetch(city, userAgent, () -> destroyed);
+                String url = MetadataSource.parse(city, response);
+                if (url == null) {
+                    if (destroyed) return;
+                    runOnUiThread(() -> { if (!destroyed) status.setText(R.string.map_rendering); });
+                    Bitmap map = NetworkDiagram.render(response, MapCapture.pixelBudget(getApplicationContext()));
+                    try {
+                        MapStorage.saveBitmap(getApplicationContext(), city, map, () -> destroyed);
+                        finishSave();
+                    } finally {
+                        map.recycle();
+                    }
+                    return;
+                }
                 runOnUiThread(() -> {
                     if (destroyed || isFinishing()) return;
                     busy = false;
                     downloadMap(url);
                 });
-            } catch (Exception error) {
+            } catch (Exception | OutOfMemoryError error) {
                 failSave(error);
             }
         });
@@ -363,38 +418,59 @@ public class UpdateMapActivity extends Activity {
 
     private void browse(String url, boolean manual) {
         if (busy || !MapUrlPolicy.isPageUrl(url)) return;
+        ensureBrowser();
         manualMode = manual;
+        showBrowser(manual);
         if (manual) browserDownloadPending = false;
         pageGeneration++;
         handler.removeCallbacksAndMessages(null);
         pageFailed = false;
         searching = false;
-        retry.setEnabled(false);
         showPageProgress();
         webView.loadUrl(url);
     }
 
     private void showPageProgress() {
+        if (manualMode) return;
         progressBar.setVisibility(View.VISIBLE);
         progressBar.setIndeterminate(false);
         progressBar.setProgress(0);
         status.setText(getString(R.string.city_page_progress, city.label, 0));
     }
 
+    private String manualHelp() {
+        return city.hint.isEmpty() ? getString(R.string.manual_save_help, city.label) : city.hint;
+    }
+
+    // Bring the official image into view once. Never start a manual download on the user's behalf.
+    private void revealManualMap(int generation, int attempt) {
+        if (destroyed || busy || pageFailed || generation != pageGeneration || !manualMode
+                || !city.sourceUrl.equals(webView.getUrl()) || webView.getScrollY() != 0) return;
+        webView.evaluateJavascript("(function(s){var n=document.querySelector(s);"
+                + "if(!n||n.naturalWidth<800||!n.getBoundingClientRect().width)return false;"
+                + "n.scrollIntoView({block:'center'});return true;})(" + JSONObject.quote(city.selector) + ")", result -> {
+            if (!destroyed && "false".equals(result) && attempt < 20) {
+                handler.postDelayed(() -> revealManualMap(generation, attempt + 1), 500);
+            }
+        });
+    }
+
     private void showManualHelp() {
         searching = false;
         progressBar.setIndeterminate(false);
         progressBar.setVisibility(View.GONE);
-        status.setText(getString(R.string.manual_save_help, city.label));
-        retry.setEnabled(true);
+        ((TextView) findViewById(R.id.help)).setText(manualHelp());
+        showBrowser(true);
     }
 
     private void findMap(int generation, int attempt) {
         if (destroyed || busy || pageFailed || generation != pageGeneration || manualMode) return;
+        if (!MapUrlPolicy.isAutomaticPage(city, webView.getUrl())) {
+            showFailure(R.string.map_link_missing);
+            return;
+        }
         try {
-            JSONObject config = new JSONObject();
-            config.put("id", city.id); config.put("selector", city.selector);
-            webView.evaluateJavascript(findMapScript.replace("__CONFIG__", config.toString()), result -> {
+            webView.evaluateJavascript(findMapScript.replace("__CONFIG__", city.scriptConfig), result -> {
                 if (destroyed || busy || pageFailed || generation != pageGeneration) return;
                 try {
                     JSONObject action = new JSONObject(result);
@@ -406,7 +482,12 @@ public class UpdateMapActivity extends Activity {
                             && automaticNavigations++ < 4) {
                         browse(action.optString("url"), false); return;
                     }
-                    if ("capture".equals(type)) { captureMap(action.optString("selector")); return; }
+                    if ("capture".equals(type) && city.mode == City.Mode.RENDER) { captureMap(city.selector); return; }
+                    if ("export".equals(type) && city.mode == City.Mode.EMBEDDED) {
+                        String button = new JSONObject(city.scriptConfig).getString("exportButton");
+                        captureMap(button, "export");
+                        return;
+                    }
                 } catch (Exception ignored) { /* The map may still be loading. */ }
                 if (attempt < 40) handler.postDelayed(() -> findMap(generation, attempt + 1), 500);
                 else showFailure(R.string.map_link_missing);
@@ -428,7 +509,7 @@ public class UpdateMapActivity extends Activity {
     private void beginSave(int message) {
         busy = true;
         browserDownloadPending = false;
-        retry.setEnabled(false);
+        showBrowser(false);
         handler.removeCallbacksAndMessages(null);
         progressBar.setVisibility(View.VISIBLE);
         progressBar.setIndeterminate(false);
@@ -439,9 +520,8 @@ public class UpdateMapActivity extends Activity {
     private void downloadMap(String url) {
         if (busy) return;
         beginSave(R.string.map_download_start);
-        String userAgent = webView.getSettings().getUserAgentString();
-        String cookie = CookieManager.getInstance().getCookie(url);
-        String referer = MapUrlPolicy.isPageUrl(webView.getUrl()) ? webView.getUrl() : city.homeUrl();
+        String cookie = webView == null ? null : CookieManager.getInstance().getCookie(url);
+        String referer = webView != null && MapUrlPolicy.isPageUrl(webView.getUrl()) ? webView.getUrl() : city.homeUrl();
         Context appContext = getApplicationContext();
         download = executor.submit(() -> {
             try {
@@ -458,22 +538,36 @@ public class UpdateMapActivity extends Activity {
                             });
                         });
                 finishSave();
-            } catch (Exception error) { failSave(error); }
+            } catch (Exception | OutOfMemoryError error) { failSave(error); }
         });
     }
 
     private void captureMap(String selector) {
+        captureMap(selector, selector.equals(city.selector) ? city.renderer : "");
+    }
+
+    private void captureMap(String selector, String renderer) {
         if (busy || destroyed) return;
+        try {
+            if (captureScript == null) captureScript = readScript("prepare-map-capture.js");
+            if ("export".equals(renderer)) renderScript = readScript("export-map.js");
+            if (renderScript == null && ("svg".equals(renderer) || "routes".equals(renderer))) {
+                renderScript = readScript("vendor/html2canvas-1.4.1.min.js") + "\n" + readScript("render-map.js");
+            }
+        } catch (IOException error) {
+            showFailure(R.string.map_update_failed);
+            return;
+        }
         beginSave(R.string.map_rendering);
         progressBar.setIndeterminate(true);
-        MapCapture.capture(webView, captureScript, renderScript, selector, executor, () -> destroyed, new MapCapture.Callback() {
+        MapCapture.capture(webView, captureScript, renderScript, selector, renderer, executor, () -> destroyed, new MapCapture.Callback() {
             @Override public void onRenderedFile(File file) {
                 if (destroyed) { file.delete(); return; }
                 progressBar.setIndeterminate(false);
                 progressBar.setProgress(90);
                 download = executor.submit(() -> {
                     try { MapStorage.saveRenderedFile(getApplicationContext(), city, file, () -> destroyed); finishSave(); }
-                    catch (Exception error) { failSave(error); }
+                    catch (Exception | OutOfMemoryError error) { failSave(error); }
                 });
             }
             @Override public void onCaptured(Bitmap bitmap) {
@@ -482,7 +576,7 @@ public class UpdateMapActivity extends Activity {
                 progressBar.setProgress(90);
                 download = executor.submit(() -> {
                     try { MapStorage.saveBitmap(getApplicationContext(), city, bitmap, () -> destroyed); finishSave(); }
-                    catch (Exception error) { failSave(error); }
+                    catch (Exception | OutOfMemoryError error) { failSave(error); }
                     finally { bitmap.recycle(); }
                 });
             }
@@ -495,7 +589,7 @@ public class UpdateMapActivity extends Activity {
             if (destroyed || isFinishing()) return;
             progressBar.setIndeterminate(false);
             progressBar.setProgress(100);
-            Toast.makeText(this, getString(R.string.city_map_updated, city.label), Toast.LENGTH_SHORT).show();
+            setResult(RESULT_OK);
             finish();
         });
     }
@@ -505,13 +599,13 @@ public class UpdateMapActivity extends Activity {
         runOnUiThread(() -> {
             if (destroyed || isFinishing()) return;
             busy = false;
-            showFailure(R.string.map_update_failed);
-            if (city.mode == City.Mode.DIRECT && !MapUrlPolicy.isPageUrl(webView.getUrl())) {
-                // Some hosts require a browser-created session before serving the image.
+            if (city.mode == City.Mode.DIRECT && webView == null) {
+                // Try again with a browser-created session before offering a manual save.
                 browserDownloadPending = true;
+                startBrowserTimeout();
                 browse(city.sourceUrl, false);
-            } else if (city.mode == City.Mode.API && !MapUrlPolicy.isPageUrl(webView.getUrl())) {
-                browse(city.sourceUrl, true);
+            } else {
+                showFailure(R.string.map_update_failed);
             }
         });
     }
@@ -519,22 +613,30 @@ public class UpdateMapActivity extends Activity {
     private void showFailure(int message) {
         if (destroyed || isFinishing() || busy) return;
         pageFailed = true;
-        manualMode = true;
+        timeout.removeCallbacksAndMessages(null);
         handler.removeCallbacksAndMessages(null);
-        status.setText(getString(message) + "\n" + getString(R.string.manual_save_help, city.label));
+        if (manualMode && webView != null) {
+            showBrowser(true);
+            ((TextView) findViewById(R.id.help)).setText(message);
+            return;
+        }
+        showBrowser(false);
+        progressTitle.setText(R.string.failed_title);
+        status.setText(message);
         progressBar.setIndeterminate(false);
         progressBar.setVisibility(View.GONE);
-        retry.setEnabled(true);
+        retry.setVisibility(View.VISIBLE);
     }
 
     @Override @SuppressWarnings("deprecation")
     public void onBackPressed() {
-        if (!busy && webView.canGoBack()) webView.goBack();
+        if (!busy && manualMode && webView != null && webView.canGoBack()) webView.goBack();
         else super.onBackPressed();
     }
 
     @Override protected void onDestroy() {
         destroyed = true;
+        timeout.removeCallbacksAndMessages(null);
         cancelCertificateRequests();
         if (certificatePrompt != null) certificatePrompt.dismiss();
         certificateConsent.clear();

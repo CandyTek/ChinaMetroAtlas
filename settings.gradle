@@ -1,27 +1,35 @@
 pluginManagement {
     repositories {
-		maven { url = uri("https://maven.aliyun.com/repository/google") }
-		maven { url = uri("https://maven.aliyun.com/repository/central") }
-		maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
-		google()
-	}
+        if (System.getenv('GITHUB_ACTIONS') != 'true') {
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/central") }
+            maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
+        }
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
 }
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-		maven { url = uri("https://maven.aliyun.com/repository/google") }
-		maven { url = uri("https://maven.aliyun.com/repository/central") }
-		maven { url = uri("https://maven.aliyun.com/repository/jcenter") }
-		maven { url = uri("https://maven.aliyun.com/repository/public") }
-		maven { url = uri("https://jitpack.io") }
-		google()
-		mavenLocal()
-	}
+        if (System.getenv('GITHUB_ACTIONS') != 'true') {
+            mavenCentral { content { includeGroup "ar.com.hjg" } }
+            maven { url = uri("https://maven.aliyun.com/repository/google") }
+            maven { url = uri("https://maven.aliyun.com/repository/central") }
+            maven { url = uri("https://maven.aliyun.com/repository/jcenter") }
+            maven { url = uri("https://maven.aliyun.com/repository/public") }
+            maven { url = uri("https://jitpack.io") }
+        }
+        google()
+        mavenCentral()
+        mavenLocal()
+    }
 }
 
 rootProject.name = "GuangzhouSubwayMap"
-//include ':app'
-//include ':library'
-//include ':PictureViewer'
-include ':library2'
-include ':sample'
+include ':library2', ':sample', ':updater'
+project(':updater').projectDir = file('github-rc-updater-android/updater')
+if (!project(':updater').projectDir.isDirectory()) {
+    throw new GradleException("Missing RC Updater. Run git submodule update --init --recursive")
+}

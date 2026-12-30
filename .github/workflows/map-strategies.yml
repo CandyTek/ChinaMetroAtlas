@@ -1,0 +1,99 @@
+name: 更新地图获取规则
+on:
+  workflow_dispatch:
+    inputs:
+      city:
+        description: 选择修改的城市
+        type: choice
+        required: true
+        options:
+          - 广州 (guangzhou)
+          - 深圳 (shenzhen)
+          - 北京 (beijing)
+          - 成都 (chengdu)
+          - 重庆 (chongqing)
+          - 武汉 (wuhan)
+          - 杭州 (hangzhou)
+          - 西安 (xian)
+          - 郑州 (zhengzhou)
+          - 天津 (tianjin)
+          - 宁波 (ningbo)
+          - 合肥 (hefei)
+          - 上海 (shanghai)
+          - 南京 (nanjing)
+          - 苏州 (suzhou)
+          - 长沙 (changsha)
+          - 其他或新增城市（JSON 需包含 id）
+      mode:
+        description: 地图获取方式
+        type: choice
+        default: 保持不变
+        options:
+          - 保持不变
+          - 网页提取 (page)
+          - 元数据接口 (api)
+          - 嵌入页 (embedded)
+          - 最新文章 (article)
+          - 渲染地图 (render)
+          - 图片直链 (direct)
+          - 官网手动保存 (manual)
+      source_url:
+        description: 新的官网页面或原图地址（留空沿用原地址）
+        type: string
+      selector:
+        description: 图片或地图元素的 CSS 选择器（仅需修改时填写）
+        type: string
+      patch:
+        description: '其他字段用 JSON 填写，例如 {"renderer":"svg"}。切换方式需要填齐相应字段'
+        type: string
+        default: '{}'
+      publish:
+        description: 验证通过后写入 main 并发布规则（不勾选只预览）
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-map-strategies
+  cancel-in-progress: false
+
+jobs:
+  update:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          submodules: recursive
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: 应用所选城市的改动
+        env:
+          CITY: ${{ inputs.city }}
+          MODE: ${{ inputs.mode }}
+          SOURCE_URL: ${{ inputs.source_url }}
+          SELECTOR: ${{ inputs.selector }}
+          PATCH_JSON: ${{ inputs.patch }}
+        run: |
+          node tools/update-strategy.js
+          git diff -- sample/src/main/assets/map-strategies.json
+      - name: 使用应用的解析器校验完整规则
+        run: |
+          sed -i 's|mirrors.cloud.tencent.com/gradle|services.gradle.org/distributions|' gradle/wrapper/gradle-wrapper.properties
+          bash gradlew :sample:testDebugUnitTest --tests cc.shinichi.bigimageviewpager.CityTest
+          node sample/src/test/js/find-map.test.js
+          node --test tools/update-strategy.test.js
+      - name: 仅发布规则文件
+        if: inputs.publish
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- sample/src/main/assets/map-strategies.json
+          git commit -m "Update metro map strategies"
+          git push origin HEAD:main

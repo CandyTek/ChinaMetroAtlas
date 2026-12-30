@@ -1,2 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources></resources>
+<resources>
+    <color name="paper">#F3F6F8</color>
+    <color name="ink">#132E38</color>
+    <color name="muted">#567078</color>
+    <color name="teal">#006D63</color>
+    <color name="mint">#E1F5EF</color>
+    <color name="line">#E3EBEC</color>
+    <color name="saved">#009B79</color>
+</resources>

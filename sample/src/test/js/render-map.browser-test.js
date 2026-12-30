@@ -5,6 +5,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const assets = path.resolve(__dirname, '../../main/assets');
 const renderer = fs.readFileSync(path.join(assets, 'render-map.js'), 'utf8');
+const exporter = fs.readFileSync(path.join(assets, 'export-map.js'), 'utf8');
+const prepare = fs.readFileSync(path.join(assets, 'prepare-map-capture.js'), 'utf8');
 const vendor = fs.readFileSync(path.join(assets, 'vendor/html2canvas-1.4.1.min.js'), 'utf8');
 
 (async () => {
@@ -31,8 +33,10 @@ const vendor = fs.readFileSync(path.join(assets, 'vendor/html2canvas-1.4.1.min.j
         if (result.exceptionDetails) throw Error(JSON.stringify(result.exceptionDetails));
         return result.result.value;
     }
-    async function render(selector, budget = 12000000) {
-        await evaluate(renderer.replace('__SELECTOR__', JSON.stringify(selector)).replace('__PIXEL_BUDGET__', String(budget)));
+    async function render(mode, selector, budget = 12000000) {
+        const script = mode === 'export' ? exporter : renderer;
+        await evaluate(script.replace('__RENDERER__', JSON.stringify(mode))
+            .replace('__SELECTOR__', JSON.stringify(selector)).replace('__PIXEL_BUDGET__', String(budget)));
         for (let i = 0; i < 200; i++) {
             const state = await evaluate('({status:__metroRender.status,error:__metroRender.error})');
             assert.notEqual(state.status, 'error', state.error);
@@ -43,13 +47,21 @@ const vendor = fs.readFileSync(path.join(assets, 'vendor/html2canvas-1.4.1.min.j
     }
     try {
         await command('Page.stopLoading');
+        // A site's global text styles, scripts and viewport must not change the fixtures.
+        const frame = (await command('Page.getFrameTree')).frameTree.frame;
+        await command('Page.setDocumentContent', {
+            frameId: frame.id,
+            html: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body></body>'
+        });
         await evaluate(vendor);
         await evaluate(`document.body.innerHTML = '<svg class="subway-content" xmlns="http://www.w3.org/2000/svg" width="1200" height="900" style="font:12px sans-serif"><rect width="1200" height="900" fill="white"/><path d="M40 180H1100V800" stroke="red" stroke-width="6" fill="none"/><g transform="translate(900 180)"><rect width="42" height="20" fill="blue"/><text x="21" y="10" dy="4" text-anchor="middle" fill="white">N线</text></g></svg>';
             window.originalMap = document.querySelector('svg');
             window.baseline = originalMap.cloneNode(true);
+            // WebView applies its text zoom only to in-page SVGs, never standalone SVG images.
+            baseline.style.fontSize=getComputedStyle(originalMap.querySelector('text')).fontSize;
             baseline.setAttribute('viewBox','-20 -20 1240 940');
             baseline.setAttribute('width','1240'); baseline.setAttribute('height','940');`);
-        await render('svg.subway-content', 1240 * 940);
+        await render('svg', 'svg.subway-content', 1240 * 940);
         const svgCheck = await evaluate(`(async function(){
             function image(src){return new Promise((resolve,reject)=>{var i=new Image();i.onload=()=>resolve(i);i.onerror=reject;i.src=src;});}
             var actual=await image('data:image/png;base64,'+__metroRender.data);
@@ -69,7 +81,7 @@ const vendor = fs.readFileSync(path.join(assets, 'vendor/html2canvas-1.4.1.min.j
         await evaluate(`document.body.innerHTML='<div id="station-ele" style="position:absolute;left:0;top:0;width:320px;height:450px"><i style="position:absolute;width:10px;height:10px;background:blue;border-radius:50%"></i><i style="position:absolute;width:10px;height:10px;background:blue;border-radius:50%"></i><div class="line-num" style="position:absolute;left:800px;top:200px;font:12px/16px sans-serif;background:#00ff00">N号线</div></div>';
             window.m={scale:1.3,left:-640,top:-1000,line_width:6,stations:[{},{}],data:[{color:'red',stations:[{position:['-300','-150']},{position:['800','-150']},{position:['800','1400']}]}],
             update:function(){var e=document.querySelectorAll('#station-ele i');var p=[[-300,-150],[800,1400]];for(var i=0;i<2;i++){e[i].style.left=(p[i][0]*this.scale+this.left-5)+'px';e[i].style.top=(p[i][1]*this.scale+this.top-5)+'px';}}};m.update();`);
-        await render('div#station-ele', 1128 * 1638 * 4);
+        await render('routes', 'div#station-ele', 1128 * 1638 * 4);
         const routeCheck = await evaluate(`(async function(){var image=await new Promise(r=>{var i=new Image();i.onload=()=>r(i);i.src='data:image/png;base64,'+__metroRender.data;});
             var canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;var ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
             var data=ctx.getImageData(0,0,canvas.width,canvas.height).data;
@@ -91,12 +103,43 @@ const vendor = fs.readFileSync(path.join(assets, 'vendor/html2canvas-1.4.1.min.j
         assert(g[2] - g[0] > (g[3] - g[1]) * 1.5, 'Off-screen line badge must remain horizontal');
         console.log('PASS complete Zhengzhou routes and station markers align, including negative/off-screen coordinates');
 
-        await render('div#station-ele', 3000000);
+        await render('routes', 'div#station-ele', 3000000);
         const limited = await evaluate(`new Promise(resolve=>{var i=new Image();i.onload=()=>resolve({width:i.width,height:i.height});i.src='data:image/png;base64,'+__metroRender.data;})`);
         assert(limited.width * limited.height <= 3000000);
         assert(Math.max(limited.width, limited.height) <= 8192);
         await evaluate('__metroRender.dispose()');
         assert(await evaluate('!window.__metroRender && document.querySelectorAll("#station-ele").length===1'));
         console.log('PASS low-memory pixel limit and export cleanup');
+
+        await evaluate(`document.body.innerHTML = '<div class="map-download"><button title="下载完整线网图 PNG">下载</button></div>';
+            document.querySelector('button').onclick = function () {
+                var canvas = document.createElement('canvas');
+                canvas.width = 930; canvas.height = 660;
+                canvas.getContext('2d').fillRect(0, 0, 930, 660);
+                canvas.toBlob(function(blob) {
+                    var link = document.createElement('a');
+                    window.fixtureUrl = link.href = URL.createObjectURL(blob);
+                    link.download = 'network.png';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                });
+            };true`);
+        await render('export', '.map-download button');
+        const exported = await evaluate(`new Promise(resolve=>{var img = new Image();
+            img.onload=()=>resolve([img.width, img.height]);img.onerror=()=>resolve([]);
+            img.src='data:image/png;base64,'+__metroRender.data;})`);
+        assert.deepEqual(exported, [930, 660]);
+        await evaluate('URL.revokeObjectURL(fixtureUrl);__metroRender.dispose()');
+        console.log('PASS embedded Wuhan page exports a complete PNG through its download button');
+
+        await evaluate(`document.body.innerHTML = '<div style="width:1200px;height:850px;background:rgb(12, 34, 56)"><div class="mian por" style="width:720px;height:480px"><span>换乘站</span></div></div>'`);
+        const bounds = await evaluate(prepare.replace('__INCLUDE_PARENT__', 'true')
+            .replace('__SELECTOR__', JSON.stringify('div.mian.por')));
+        assert.deepEqual(bounds, {width:1200, height:850});
+        assert.equal(await evaluate("getComputedStyle(document.getElementById('metro-capture-root')).backgroundColor"),
+            'rgb(12, 34, 56)');
+        assert.equal(await evaluate("document.querySelector('#metro-capture-root .mian.por').textContent"), '换乘站');
+        console.log('PASS Ningbo capture preserves the parent dimensions, background and station labels');
     } finally { socket.close(); }
 })().catch(error => { console.error(error); process.exitCode = 1; });

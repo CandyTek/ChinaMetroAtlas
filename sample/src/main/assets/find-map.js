@@ -1,77 +1,99 @@
 (function (config) {
-    // ES5 syntax: the app also runs on Android 5.0 system WebViews.
-    function absolute(url) {
-        if (!url) return '';
-        var a = document.createElement('a'); a.href = url; return a.href;
+    // Only declarative data comes from the catalog. Keep ES5 syntax for older WebViews.
+    function download(url) {
+        if (!url || typeof url !== 'string' || /^(data:|about:|javascript:|blob:)/i.test(url)) return null;
+        var a = document.createElement('a'); a.href = url;
+        return {type: 'download', url: a.href};
     }
-    function download(url) { return url ? {type: 'download', url: absolute(url)} : null; }
-    function image(selector) {
-        var nodes = document.querySelectorAll(selector);
+    function image(root) {
+        if (config.link) {
+            var link = root.querySelector(config.link);
+            if (link && link.href) return download(link.href);
+        }
+        if (!config.selector) return null;
+        var nodes = root.querySelectorAll(config.selector);
         for (var i = 0; i < nodes.length; i++) {
-            var n = nodes[i];
-            var source = n.getAttribute('data-original') || n.getAttribute('data-src') || n.currentSrc || n.src;
-            if (!source || /^(data:|about:)/i.test(source)) continue;
-            var parent = n.parentNode;
+            var n = nodes[i], parent = n.parentNode;
             if (parent && parent.tagName === 'A' && /\.(png|jpe?g|webp)(\?|$)/i.test(parent.href)) return download(parent.href);
-            return download(source);
+            var result = download(n.getAttribute('data-original') || n.getAttribute('data-src') || n.currentSrc || n.src);
+            if (result) return result;
         }
         return null;
     }
-    var id = config.id, result = null, i;
-    if (config.selector) {
-        var root = document.querySelector(config.selector);
-        if (!root) {
-            // Hangzhou's SVG lives inside an official embedded map page.
-            var embedded = document.querySelector('iframe[src*="subway"], iframe[src*="map"], iframe[src*="line"]');
-            if (embedded) return {type: 'navigate', url: embedded.src};
+    function frame() {
+        var embedded = config.frame && document.querySelector(config.frame);
+        return embedded && embedded.src ? {type: 'navigate', url: embedded.src} : null;
+    }
+    function vueDownload(vm, depth) {
+        if (!vm || depth > 8) return null;
+        var found = download(vm[config.property]);
+        if (found) return found;
+        var children = vm.$children || [];
+        for (var c = 0; c < children.length; c++) {
+            found = vueDownload(children[c], depth + 1);
+            if (found) return found;
         }
-        if (root && root.getBoundingClientRect().width > 100 && root.children.length > 0) {
+        return null;
+    }
+    function matches(section) {
+        if (!config.heading) return true;
+        var heading = section.querySelector(config.heading);
+        if (!heading) return false;
+        var words = config.keywords.split(',');
+        for (var n = 0; n < words.length; n++) {
+            var start = heading.textContent.indexOf(words[n].trim());
+            if (start >= 0 && heading.textContent.indexOf('图', start) !== -1) return true;
+        }
+        return false;
+    }
+
+    var i, result;
+    if (config.mode === 'render') {
+        var root = document.querySelector(config.selector);
+        if (!root) return frame();
+        if (root.getBoundingClientRect().width > 100 && (root.children.length || root.tagName === 'CANVAS')) {
             var imgs = root.querySelectorAll('img');
             for (i = 0; i < imgs.length; i++) if (!imgs[i].complete) return null;
             return {type: 'capture', selector: config.selector};
         }
         return null;
     }
-    if (id === 'guangzhou') {
-        var sections = document.querySelectorAll('.section');
-        for (i = 0; i < sections.length; i++) {
-            var heading = sections[i].querySelector('.section_title');
-            if (!heading || !/线网.*图|线路.*图/.test(heading.textContent)) continue;
-            var link = sections[i].querySelector('a.lnk_dl[href]');
-            if (link) return download(link.href);
-            var img = sections[i].querySelector('img');
-            if (img && img.parentNode.tagName === 'A') return download(img.parentNode.href);
+    if (config.mode === 'article') {
+        var articles = document.querySelectorAll(config.articles);
+        var latest = null, latestDate = 0;
+        for (i = 0; i < articles.length; i++) {
+            var match = articles[i].parentNode.textContent.match(/(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
+            var date = match ? (+match[1] * 10000 + +match[2] * 100 + +match[3]) : 0;
+            if (!latest || date > latestDate) { latest = articles[i]; latestDate = date; }
         }
-    } else if (id === 'shenzhen') result = image('.tablenews img, .viewer_R img');
-    else if (id === 'beijing') result = image('#xlthtml img, .docs-pictures img');
-    else if (id === 'chengdu') result = image('.lineMap img');
-    // The hero/banner is a poster and appears earlier in DOM order than the map.
-    else if (id === 'chongqing') result = image('img.line-main-image');
-    else if (id === 'xian') result = image('#bigImg');
-    else if (id === 'tianjin') {
-        result = image('.document-content img');
-        if (!result && /\/channels\//.test(location.pathname)) {
-            var articles = document.querySelectorAll('.rcyj li a[href*="/contents/19/"]');
-            var latest = null, latestDate = '';
-            for (i = 0; i < articles.length; i++) {
-                var match = articles[i].parentNode.textContent.match(/\d{4}[-/]\d{2}[-/]\d{2}/);
-                var date = match ? match[0].replace(/\//g, '-') : '';
-                if (!latest || date > latestDate) { latest = articles[i]; latestDate = date; }
-            }
-            if (latest) return {type: 'navigate', url: latest.href};
-        }
-    } else if (id === 'wuhan') {
-        function vueDownload(vm, depth) {
-            if (!vm || depth > 8) return null;
-            if (vm.metroLineDownloadUrl) return download(vm.metroLineDownloadUrl);
-            var children = vm.$children || [];
-            for (var c = 0; c < children.length; c++) { var found = vueDownload(children[c], depth + 1); if (found) return found; }
-            return null;
-        }
-        var roots = document.querySelectorAll('[id]');
-        for (i = 0; i < roots.length; i++) { result = vueDownload(roots[i].__vue__, 0); if (result) return result; }
-        var frame = document.querySelector('iframe[src*="index-subway-line"]');
-        if (frame) return {type: 'navigate', url: frame.src};
+        if (latest && latest.href !== location.href) return {type: 'navigate', url: latest.href};
+        return image(document);
     }
-    return result;
+    if (config.mode === 'embedded') {
+        if (config.property) {
+            var roots = document.querySelectorAll('[id]');
+            for (i = 0; i < roots.length; i++) {
+                result = vueDownload(roots[i].__vue__, 0);
+                if (result) return result;
+            }
+        }
+        result = image(document) || frame();
+        if (result) return result;
+        var button = config.exportButton && document.querySelector(config.exportButton);
+        if (button && !button.disabled && button.tagName === 'BUTTON'
+                && /下载|导出|download/i.test([button.title, button.getAttribute('aria-label'), button.textContent].join(' '))) {
+            return {type: 'export', selector: config.exportButton};
+        }
+        return null;
+    }
+    if (config.mode === 'page' || config.mode === 'api') {
+        if (!config.section) return image(document);
+        var sections = document.querySelectorAll(config.section);
+        for (i = 0; i < sections.length; i++) {
+            if (!matches(sections[i])) continue;
+            result = image(sections[i]);
+            if (result) return result;
+        }
+    }
+    return null;
 }(__CONFIG__));

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center_vertical" android:paddingTop="20dp" android:paddingBottom="10dp">
+        <TextView android:id="@+id/cities_title" style="@style/Title" android:text="@string/choose_city"
+            android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:textSize="18sp" />
+        <TextView android:id="@+id/legend" style="@style/Body" android:text="@string/available"
+            android:drawableStart="@drawable/saved" android:drawablePadding="6dp"
+            android:textSize="13sp" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/grid" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:layout_marginLeft="-4dp" android:layout_marginRight="-4dp" />
+</LinearLayout>

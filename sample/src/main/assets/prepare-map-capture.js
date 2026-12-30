@@ -1,9 +1,8 @@
-(function (selector) {
+(function (selector, includeParent) {
     var source = selector ? document.querySelector(selector) : document.querySelector('svg, canvas');
+    if (source && includeParent && source.parentNode) source = source.parentNode;
     if (!source) source = document.querySelector('svg, canvas') || document.body;
     if (!source) return {error: 'Map element not found'};
-    // Ningbo draws its background on the parent and stations in div.mian.por.
-    if (selector === 'div.mian.por' && source.parentNode) source = source.parentNode;
     var rect = source.getBoundingClientRect();
     var width = Math.max(source.scrollWidth || 0, source.offsetWidth || 0, rect.width);
     var height = Math.max(source.scrollHeight || 0, source.offsetHeight || 0, rect.height);
@@ -51,4 +50,4 @@
     viewport.content = 'width=' + Math.ceil(width) + ',initial-scale=1';
     window.scrollTo(0, 0);
     return {width: Math.ceil(width), height: Math.ceil(height)};
-}(__SELECTOR__));
+}(__SELECTOR__, __INCLUDE_PARENT__));

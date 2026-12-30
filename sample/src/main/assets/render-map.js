@@ -1,5 +1,5 @@
 /* Rasterize the map in JavaScript without changing the page viewport. */
-(function (selector, pixelBudget) {
+(function (selector, pixelBudget, renderer) {
     var previous = window.__metroRender;
     if (previous && previous.dispose) previous.dispose();
     var state = window.__metroRender = {status: 'pending', data: ''};
@@ -164,7 +164,7 @@
         if (window.__metroRender !== state) return;
         var source = document.querySelector(selector);
         if (!source) throw Error('Map element not found');
-        return selector === 'div#station-ele' ? zhengzhou(source) : svgMap(source);
+        return renderer === 'routes' ? zhengzhou(source) : svgMap(source);
     }
     // Flush layout before waiting: some WebViews leave fonts.ready pending until
     // the newly inserted map has been measured, even with status === 'loaded'.
@@ -174,4 +174,4 @@
         Promise.resolve(document.fonts && document.fonts.status !== 'loaded' ? document.fonts.ready : null).then(start).catch(fail);
     } catch (error) { fail(error); }
     return true;
-}(__SELECTOR__, __PIXEL_BUDGET__));
+}(__SELECTOR__, __PIXEL_BUDGET__, __RENDERER__));
