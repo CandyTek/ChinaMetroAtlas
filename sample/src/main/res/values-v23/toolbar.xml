@@ -1,0 +1,10 @@
+<resources>
+    <color name="toolbar">@color/surface</color>
+    <color name="toolbar_ink">@color/ink</color>
+    <color name="toolbar_muted">@color/muted</color>
+    <color name="toolbar_action">@color/teal</color>
+
+    <style name="PlatformTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

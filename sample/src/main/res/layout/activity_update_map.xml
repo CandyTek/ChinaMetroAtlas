@@ -1,15 +1,15 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
-    <LinearLayout style="@style/Toolbar">
+    <LinearLayout android:id="@+id/header" style="@style/Toolbar">
         <ImageButton style="@style/IconButton" android:id="@+id/back"
             android:src="@drawable/ic_back" android:contentDescription="@string/close_update" />
-        <TextView style="@style/Title" android:layout_width="0dp" android:layout_height="wrap_content"
+        <TextView style="@style/Title.Toolbar" android:layout_width="0dp" android:layout_height="wrap_content"
             android:layout_weight="1" android:id="@+id/screen_title"  />
-        <Button android:id="@+id/restart" android:text="@string/retry_update" android:visibility="gone"
+        <Button android:id="@+id/restart" android:text="@string/retry_update" android:visibility="gone" android:textColor="@color/toolbar_action"
             android:layout_width="wrap_content" android:layout_height="wrap_content" />
     </LinearLayout>
     <LinearLayout android:id="@+id/manual_controls" android:orientation="vertical"
-        android:background="@android:color/white" android:paddingLeft="10dp" android:paddingRight="10dp"
+        android:background="@color/surface" android:paddingLeft="10dp" android:paddingRight="10dp"
         android:layout_width="match_parent" android:layout_height="wrap_content" android:visibility="gone">
         <LinearLayout android:gravity="center_vertical"
             android:layout_width="match_parent" android:layout_height="wrap_content">

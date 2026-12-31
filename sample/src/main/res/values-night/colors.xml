@@ -1,0 +1,16 @@
+<resources>
+    <color name="paper">#0D171A</color>
+    <color name="surface">#18262A</color>
+    <color name="ink">#E7F4F4</color>
+    <color name="muted">#AEC4C6</color>
+    <color name="teal">#65DFCA</color>
+    <color name="on_teal">#003730</color>
+    <color name="system_bar">#103B36</color>
+    <color name="touch">#3065DFCA</color>
+    <color name="hero">#163933</color>
+    <color name="hero_text">#BBE6DC</color>
+    <color name="mint">#15463F</color>
+    <color name="line">#304247</color>
+    <color name="saved">#46DAAC</color>
+    <color name="delete_map">#FFABA1</color>
+</resources>

@@ -1,10 +1,10 @@
 package cc.shinichi.bigimageviewpager;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Color;
 import android.graphics.PointF;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
@@ -31,7 +31,7 @@ import cc.shinichi.library.view.subsampling.ImageSource;
 import cc.shinichi.library.view.subsampling.ImageViewState;
 import cc.shinichi.library.view.subsampling.SubsamplingScaleImageView;
 
-public class MainActivity2 extends Activity {
+public class MainActivity2 extends ThemedActivity {
     private static final String IMAGE_STATE = "image_state";
     private static final String MAP_VERSION = "map_version";
     private static final int SAVE_MAP = 1;
@@ -41,6 +41,7 @@ public class MainActivity2 extends Activity {
                     ? 4 : 3);
 
     private SubsamplingScaleImageView imageView;
+    private ViewerBars viewerBars;
     private String loadedVersion;
     private String restoredVersion;
     private ImageViewState restoredState;
@@ -80,6 +81,7 @@ public class MainActivity2 extends Activity {
             }
         });
         imageView = findViewById(R.id.map);
+        viewerBars = new ViewerBars(this);
         imageView.setExecutor(IMAGE_WORKERS);
         imageView.setMaxScale(5f);
         imageView.setDoubleTapZoomDuration(280);
@@ -144,6 +146,10 @@ public class MainActivity2 extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (themeChanged()) {
+            recreate();
+            return;
+        }
         loadCityMap();
     }
 
@@ -247,7 +253,7 @@ public class MainActivity2 extends Activity {
             if (chooser == dialog) chooser = null;
         });
         Window window = chooser.getWindow();
-        window.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
+        window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         window.setLayout(Math.min(dp(528), getResources().getDisplayMetrics().widthPixels - dp(36)),
                 ViewGroup.LayoutParams.WRAP_CONTENT);
         chooser.show();
@@ -303,7 +309,6 @@ public class MainActivity2 extends Activity {
         ((ScrollView) findViewById(R.id.empty)).scrollTo(0, 0);
     }
 
-    @SuppressWarnings("deprecation")
     private void setFullscreen(boolean hide) {
         boolean refit = fullscreen != hide && imageView.isReady()
                 && imageView.getScale() <= imageView.getMinScale() * 1.001f;
@@ -311,14 +316,9 @@ public class MainActivity2 extends Activity {
         findViewById(R.id.header).setVisibility(hide ? View.GONE : View.VISIBLE);
         findViewById(R.id.zoom_tools).setVisibility(hide || !showingMap ? View.GONE : View.VISIBLE);
         findViewById(R.id.map_tools).setVisibility(hide || !showingMap || toolsInHeader ? View.GONE : View.VISIBLE);
-        FrameLayout.LayoutParams bounds = (FrameLayout.LayoutParams) imageView.getLayoutParams();
-        bounds.topMargin = hide ? 0 : Math.max(dp(64), findViewById(R.id.header).getHeight());
-        bounds.bottomMargin = hide || toolsInHeader ? 0 : dp(82);
-        imageView.setLayoutParams(bounds);
+        setTopMargin(imageView, hide ? 0 : Math.max(dp(64), findViewById(R.id.header).getHeight()));
         if (refit) imageView.post(() -> { if (imageView.isReady()) imageView.resetScaleAndCenter(); });
-        getWindow().getDecorView().setSystemUiVisibility(hide ?
-                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : View.SYSTEM_UI_FLAG_VISIBLE);
+        viewerBars.update();
     }
 
     @Override @SuppressWarnings("deprecation") public void onBackPressed() {

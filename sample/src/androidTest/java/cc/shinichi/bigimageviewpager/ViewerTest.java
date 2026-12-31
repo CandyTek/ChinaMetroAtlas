@@ -4,8 +4,11 @@ import android.app.Instrumentation;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
 import android.graphics.Point;
+import android.graphics.PointF;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.net.Uri;
 import android.os.SystemClock;
 
@@ -26,6 +29,47 @@ import static org.junit.Assert.*;
 import static org.junit.Assume.assumeTrue;
 
 public final class ViewerTest {
+    @Test public void floatingControlsAllowPanningWithoutReducingTheFitScale() {
+        Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
+        instrumentation.runOnMainSync(() -> {
+            SubsamplingScaleImageView map = new SubsamplingScaleImageView(instrumentation.getTargetContext());
+            Bitmap screen = Bitmap.createBitmap(240, 400, Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(screen);
+            try {
+                map.layout(0, 0, 240, 400);
+                map.setBottomPanAllowance(80);
+                map.setImage(ImageSource.bitmap(Bitmap.createBitmap(240, 390, Bitmap.Config.ARGB_8888)));
+                map.draw(canvas);
+                assertTrue(map.isReady());
+                assertEquals(1f, map.getScale(), .001f);
+                assertEquals(395f, map.sourceToViewCoord(120, 390).y, .01f);
+                RectF remaining = new RectF();
+                map.getPanRemaining(remaining);
+                assertEquals(75f, remaining.bottom, .01f);
+
+                map.setScaleAndCenter(1f, new PointF(120, 390));
+                map.draw(canvas);
+                assertEquals(320f, map.sourceToViewCoord(120, 390).y, .01f);
+                map.getPanRemaining(remaining);
+                assertEquals(0f, remaining.bottom, .01f);
+                assertEquals(75f, remaining.top, .01f);
+
+                map.resetScaleAndCenter();
+                map.draw(canvas);
+                assertEquals(395f, map.sourceToViewCoord(120, 390).y, .01f);
+                map.setScaleAndCenter(2f, new PointF(120, 390));
+                map.draw(canvas);
+                assertEquals(320f, map.sourceToViewCoord(120, 390).y, .01f);
+                map.setBottomPanAllowance(0);
+                map.draw(canvas);
+                assertEquals(400f, map.sourceToViewCoord(120, 390).y, .01f);
+            } finally {
+                map.recycle();
+                screen.recycle();
+            }
+        });
+    }
+
     /** Opt in for small maps such as Changchun's progressive JPEG, which has no band index. */
     @Test public void installedMapTilesMatchFullDecode() throws Exception {
         String id = InstrumentationRegistry.getArguments().getString("compareOriginal");

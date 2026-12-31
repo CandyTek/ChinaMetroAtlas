@@ -1,8 +1,19 @@
 <resources>
     <color name="paper">#F3F6F8</color>
+    <color name="surface">#FFFFFF</color>
     <color name="ink">#132E38</color>
     <color name="muted">#567078</color>
     <color name="teal">#006D63</color>
+    <color name="on_teal">#FFFFFF</color>
+    <color name="system_bar">@color/teal</color>
+    <!-- Android 5 has white-only status icons. Keep both top bars dark there. -->
+    <color name="toolbar">@color/system_bar</color>
+    <color name="toolbar_ink">#FFFFFF</color>
+    <color name="toolbar_muted">#D0F4EC</color>
+    <color name="toolbar_action">#FFFFFF</color>
+    <color name="touch">#20006D63</color>
+    <color name="hero">#DBF3EB</color>
+    <color name="hero_text">#315D5C</color>
     <color name="mint">#E1F5EF</color>
     <color name="line">#E3EBEC</color>
     <color name="saved">#009B79</color>

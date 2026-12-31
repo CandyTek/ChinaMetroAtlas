@@ -1,7 +1,6 @@
 package cc.shinichi.bigimageviewpager;
 
 import android.annotation.SuppressLint;
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.graphics.Bitmap;
@@ -11,6 +10,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
+import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.inputmethod.InputMethodManager;
@@ -43,7 +43,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-public class UpdateMapActivity extends Activity {
+public class UpdateMapActivity extends ThemedActivity {
     private City primary, city;
     private WebView webView;
     private View automatic, manualControls, restart;
@@ -196,7 +196,9 @@ public class UpdateMapActivity extends Activity {
         if (webView != null) return;
         BrowserSession.beforeFirstWebView();
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);
-        webView = new WebView(this);
+        // Keep map colours independent of the app theme. Android 5's WebView loads
+        // its strings into the base resources, outside the activity's night override.
+        webView = new WebView(new ContextThemeWrapper(getBaseContext(), android.R.style.Theme_Material_Light_NoActionBar));
         ((FrameLayout) findViewById(R.id.page)).addView(webView, 0, new FrameLayout.LayoutParams(-1, -1));
         WebSettings settings = webView.getSettings();
         // Several official sites redirect mobile user agents to a homepage without the map.

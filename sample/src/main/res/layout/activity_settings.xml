@@ -1,14 +1,20 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:orientation="vertical" android:layout_width="match_parent" android:layout_height="match_parent">
-    <LinearLayout style="@style/Toolbar">
+    <LinearLayout android:id="@+id/header" style="@style/Toolbar">
         <ImageButton style="@style/IconButton" android:id="@+id/back"
             android:src="@drawable/ic_back" android:contentDescription="@string/close_update" />
-        <TextView style="@style/Title" android:layout_width="0dp" android:layout_height="wrap_content"
+        <TextView style="@style/Title.Toolbar" android:layout_width="0dp" android:layout_height="wrap_content"
             android:layout_weight="1" android:id="@+id/screen_title" android:text="@string/settings" />
     </LinearLayout>
     <ScrollView android:layout_width="match_parent" android:layout_height="match_parent">
         <LinearLayout android:orientation="vertical" android:paddingLeft="16dp" android:paddingRight="16dp"
             android:layout_width="match_parent" android:layout_height="wrap_content">
+            <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:background="@drawable/panel">
+                <Button android:id="@+id/theme" android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:minHeight="56dp" android:gravity="start|center_vertical" android:drawableEnd="@drawable/ic_right"
+                    android:paddingStart="16dp" android:paddingEnd="16dp" android:textColor="@color/ink" />
+            </FrameLayout>
             <TextView style="@style/Title" android:text="@string/rules" android:textSize="17sp"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="18dp" android:layout_marginBottom="10dp" />
@@ -20,7 +26,7 @@
                         android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
                     <Button android:id="@+id/check_rules" android:text="@string/check_rules"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:background="@drawable/primary" android:textColor="@android:color/white" />
+                        android:background="@drawable/primary" android:textColor="@color/on_teal" />
                 </LinearLayout>
                 <Switch android:id="@+id/auto_rules" android:text="@string/auto_rules" android:textSize="15sp"
                     android:layout_width="match_parent" android:layout_height="wrap_content"
@@ -39,7 +45,7 @@
                         android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" />
                     <Button android:id="@+id/check_app" android:text="@string/check_app"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:background="@drawable/primary" android:textColor="@android:color/white" />
+                        android:background="@drawable/primary" android:textColor="@color/on_teal" />
                 </LinearLayout>
                 <Button android:id="@+id/frequency" android:textColor="@color/ink" android:gravity="start|center_vertical"
                     android:layout_width="match_parent" android:layout_height="wrap_content"

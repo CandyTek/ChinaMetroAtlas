@@ -1,6 +1,5 @@
 package cc.shinichi.bigimageviewpager;
 
-import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.SharedPreferences;
 import android.os.Bundle;
@@ -15,7 +14,7 @@ import com.rc.updater.Updater;
 import java.text.DateFormat;
 import java.util.Date;
 
-public final class SettingsActivity extends Activity {
+public final class SettingsActivity extends ThemedActivity {
     private StrategySync sync;
     private Button checkRules;
     private Button frequency;
@@ -25,6 +24,15 @@ public final class SettingsActivity extends Activity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
         findViewById(R.id.back).setOnClickListener(v -> finish());
+        String[] themes = getResources().getStringArray(R.array.theme_choices);
+        Button theme = findViewById(R.id.theme);
+        theme.setText(getString(R.string.current_theme, themes[themeChoice()]));
+        theme.setOnClickListener(v -> new AlertDialog.Builder(this)
+                .setTitle(R.string.theme)
+                .setSingleChoiceItems(themes, themeChoice(), (dialog, which) -> {
+                    dialog.dismiss();
+                    selectTheme(which);
+                }).show());
         sync = App.strategies(this);
         Switch auto = findViewById(R.id.auto_rules);
         auto.setChecked(sync.enabled());

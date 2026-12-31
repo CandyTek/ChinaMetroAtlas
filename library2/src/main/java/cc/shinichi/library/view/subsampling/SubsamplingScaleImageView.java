@@ -211,6 +211,7 @@ public class SubsamplingScaleImageView extends View {
     private int minimumTileDpi = -1;
     // Pan limiting style
     private int panLimit = PAN_LIMIT_INSIDE;
+    private int bottomPanAllowance;
     // Minimum scale type
     private int minimumScaleType = SCALE_TYPE_CENTER_INSIDE;
     private int maxTileWidth = TILE_SIZE_AUTO;
@@ -1448,7 +1449,7 @@ public class SubsamplingScaleImageView extends View {
             vTranslate.y = Math.max(vTranslate.y, getHeight() / 2 - scaleHeight);
         } else if (center) {
             vTranslate.x = Math.max(vTranslate.x, getWidth() - scaleWidth);
-            vTranslate.y = Math.max(vTranslate.y, getHeight() - scaleHeight);
+            vTranslate.y = Math.max(vTranslate.y, getHeight() - scaleHeight - bottomPanAllowance);
         } else {
             vTranslate.x = Math.max(vTranslate.x, -scaleWidth);
             vTranslate.y = Math.max(vTranslate.y, -scaleHeight);
@@ -1456,7 +1457,6 @@ public class SubsamplingScaleImageView extends View {
 
         // Asymmetric padding adjustments
         float xPaddingRatio = getPaddingLeft() > 0 || getPaddingRight() > 0 ? getPaddingLeft() / (float) (getPaddingLeft() + getPaddingRight()) : 0.5f;
-        float yPaddingRatio = getPaddingTop() > 0 || getPaddingBottom() > 0 ? getPaddingTop() / (float) (getPaddingTop() + getPaddingBottom()) : 0.5f;
 
         float maxTx;
         float maxTy;
@@ -1465,7 +1465,7 @@ public class SubsamplingScaleImageView extends View {
             maxTy = Math.max(0, getHeight() / 2);
         } else if (center) {
             maxTx = Math.max(0, (getWidth() - scaleWidth) * xPaddingRatio);
-            maxTy = Math.max(0, (getHeight() - scaleHeight) * yPaddingRatio);
+            maxTy = restingTop(scaleHeight);
         } else {
             maxTx = Math.max(0, getWidth());
             maxTy = Math.max(0, getHeight());
@@ -1475,6 +1475,12 @@ public class SubsamplingScaleImageView extends View {
         vTranslate.y = Math.min(vTranslate.y, maxTy);
 
         sat.scale = scale;
+    }
+
+    private float restingTop(float scaleHeight) {
+        int padding = getPaddingTop() + getPaddingBottom();
+        float ratio = padding > 0 ? getPaddingTop() / (float) padding : 0.5f;
+        return Math.max(0, (getHeight() - scaleHeight) * ratio);
     }
 
     /**
@@ -2256,10 +2262,21 @@ public class SubsamplingScaleImageView extends View {
             vTarget.bottom = Math.max(0, vTranslate.y + scaleHeight);
             vTarget.right = Math.max(0, vTranslate.x + scaleWidth);
         } else {
-            vTarget.top = Math.max(0, -vTranslate.y);
+            vTarget.top = Math.max(0, restingTop(scaleHeight) - vTranslate.y);
             vTarget.left = Math.max(0, -vTranslate.x);
-            vTarget.bottom = Math.max(0, (scaleHeight + vTranslate.y) - getHeight());
+            vTarget.bottom = Math.max(0, (scaleHeight + vTranslate.y) - getHeight() + bottomPanAllowance);
             vTarget.right = Math.max(0, (scaleWidth + vTranslate.x) - getWidth());
+        }
+    }
+
+    /** Let users drag the image's bottom edge above floating controls without shrinking the fit scale. */
+    public final void setBottomPanAllowance(int pixels) {
+        if (pixels < 0) throw new IllegalArgumentException("Negative pan allowance");
+        if (bottomPanAllowance == pixels) return;
+        bottomPanAllowance = pixels;
+        if (isReady() && panLimit == PAN_LIMIT_INSIDE) {
+            fitToBounds(true);
+            invalidate();
         }
     }
 

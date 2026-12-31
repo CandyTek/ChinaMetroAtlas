@@ -27,6 +27,13 @@
     <string name="zoom_out">缩小</string>
     <string name="fullscreen">全屏查看</string>
     <string name="settings">设置</string>
+    <string name="theme">外观主题</string>
+    <string name="current_theme">外观主题　%1$s</string>
+    <string-array name="theme_choices">
+        <item>跟随系统</item>
+        <item>浅色</item>
+        <item>深色</item>
+    </string-array>
     <string name="app_updates">应用更新</string>
     <string name="check_app">检查新版本</string>
     <string name="check_rules">立即检查</string>
