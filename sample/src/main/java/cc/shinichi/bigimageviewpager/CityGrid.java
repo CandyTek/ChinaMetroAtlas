@@ -13,7 +13,7 @@ import java.util.List;
 
 /** Shared by the welcome page and the city picker over an offline map. */
 final class CityGrid {
-    interface Selection { void select(City city); }
+    interface Action { void run(City city); }
 
     private final View root;
     private final Context context;
@@ -26,7 +26,7 @@ final class CityGrid {
         spacing = dp(compact ? 2 : 3);
     }
 
-    void fill(List<City> cities, City current, Selection selection) {
+    void fill(List<City> cities, City current, Action select, Action requestDelete) {
         LinearLayout grid = root.findViewById(R.id.grid);
         grid.removeAllViews();
         Configuration config = context.getResources().getConfiguration();
@@ -44,18 +44,18 @@ final class CityGrid {
                 City city = cities.get(j);
                 boolean saved = MapStorage.mapFile(context, city).length() > 0;
                 anySaved |= saved;
-                View cell = cell(city, city.id.equals(current.id), saved, selection);
+                View cell = cell(city, city.id.equals(current.id), saved, select, requestDelete);
                 row.addView(cell, layout());
             }
         }
         root.findViewById(R.id.legend).setVisibility(anySaved ? View.VISIBLE : View.GONE);
     }
 
-    private View cell(City city, boolean selected, boolean saved, Selection selection) {
+    private View cell(City city, boolean selected, boolean saved, Action select, Action requestDelete) {
         Button button = new Button(context);
         button.setAllCaps(false);
         button.setText(city.label);
-        button.setContentDescription(city.label + (saved ? "，" + context.getString(R.string.available) : ""));
+        button.setContentDescription(saved ? context.getString(R.string.saved_city, city.label) : city.label);
         button.setTextSize(16);
         button.setTextColor(context.getResources().getColor(selected ? R.color.teal : R.color.ink));
         button.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
@@ -64,11 +64,15 @@ final class CityGrid {
         button.setPadding(dp(3), dp(3), dp(3), dp(3));
         button.setMinHeight(dp(48));
         button.setSelected(selected);
-        button.setOnClickListener(view -> selection.select(city));
+        button.setOnClickListener(view -> select.run(city));
 
         FrameLayout cell = new FrameLayout(context);
         cell.addView(button, new FrameLayout.LayoutParams(-1, -2));
         if (saved) {
+            button.setOnLongClickListener(view -> {
+                requestDelete.run(city);
+                return true;
+            });
             View dot = new View(context);
             dot.setBackgroundResource(R.drawable.saved);
             FrameLayout.LayoutParams mark = new FrameLayout.LayoutParams(dp(7), dp(7), Gravity.TOP | Gravity.END);

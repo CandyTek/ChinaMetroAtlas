@@ -8,6 +8,7 @@ import android.content.res.Configuration;
 import android.graphics.PointF;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
+import android.text.format.Formatter;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -16,6 +17,7 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.rc.updater.Updater;
 
@@ -47,6 +49,7 @@ public class MainActivity2 extends Activity {
     private boolean showingMap;
     private boolean toolsInHeader;
     private Dialog chooser;
+    private AlertDialog deleteDialog;
     private boolean justSaved;
     private final Runnable clearSavedMessage = () -> {
         justSaved = false;
@@ -240,6 +243,9 @@ public class MainActivity2 extends Activity {
         chooser.requestWindowFeature(Window.FEATURE_NO_TITLE);
         chooser.setContentView(scroll);
         chooser.setCanceledOnTouchOutside(true);
+        chooser.setOnDismissListener(dialog -> {
+            if (chooser == dialog) chooser = null;
+        });
         Window window = chooser.getWindow();
         window.setBackgroundDrawable(new ColorDrawable(android.graphics.Color.TRANSPARENT));
         window.setLayout(Math.min(dp(528), getResources().getDisplayMetrics().widthPixels - dp(36)),
@@ -255,7 +261,46 @@ public class MainActivity2 extends Activity {
             justSaved = false;
             loadCityMap();
             ((ScrollView) findViewById(R.id.empty)).smoothScrollTo(0, 0);
-        });
+        }, option -> confirmDelete(root, option));
+    }
+
+    private void confirmDelete(View root, City option) {
+        if (deleteDialog != null && deleteDialog.isShowing()) return;
+        File map = MapStorage.mapFile(this, option);
+        if (!map.isFile()) {
+            refreshAfterRemoval(root, option);
+            return;
+        }
+        String version = MapStorage.version(map);
+        String size = Formatter.formatFileSize(this, map.length());
+        deleteDialog = new AlertDialog.Builder(this)
+                .setTitle(getString(R.string.delete_map_title, option.label))
+                .setMessage(getString(R.string.delete_map_message, size))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(R.string.delete_map, (dialog, which) -> {
+                    boolean removed = MapStorage.deleteMap(this, option, version);
+                    if (removed || !map.isFile()) refreshAfterRemoval(root, option);
+                    Toast.makeText(this, getString(removed ? R.string.map_deleted : R.string.delete_map_failed,
+                            option.label), Toast.LENGTH_SHORT).show();
+                })
+                .setOnDismissListener(dialog -> {
+                    if (deleteDialog == dialog) deleteDialog = null;
+                })
+                .show();
+        deleteDialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(getResources().getColor(R.color.delete_map));
+    }
+
+    private void refreshAfterRemoval(View root, City option) {
+        if (!option.id.equals(city.id)) {
+            fillCities(root);
+            return;
+        }
+        if (chooser != null) chooser.dismiss();
+        findViewById(R.id.date).removeCallbacks(clearSavedMessage);
+        justSaved = false;
+        restoredState = null;
+        loadCityMap();
+        ((ScrollView) findViewById(R.id.empty)).scrollTo(0, 0);
     }
 
     @SuppressWarnings("deprecation")
@@ -291,6 +336,7 @@ public class MainActivity2 extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (deleteDialog != null) deleteDialog.dismiss();
         if (chooser != null) chooser.dismiss();
         findViewById(R.id.date).removeCallbacks(clearSavedMessage);
         imageView.recycle();

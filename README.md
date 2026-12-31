@@ -4,7 +4,7 @@
 
 [下载正式版](https://github.com/CandyTek/ChinaMetroAtlas/releases/latest) · [维护地图获取规则](doc/strategies.md)
 
-本文介绍主分支的功能。23 城列表、里程排序和 PDF 转 WebP 尚未发布到正式版。已发布的 1.6 继续使用原规则文件。
+**1.7 支持 23 座城市。** 从 1.6 直接覆盖升级即可保留已下载的地图。需要腾出空间时，长按带绿点的城市即可单独删除离线地图。
 
 | 选择城市 | 放大查看 | 设置 |
 | --- | --- | --- |
@@ -16,6 +16,7 @@
 2. 在地图上双击放大或还原，双指缩放，单指拖动。底部可缩小、查看全图、放大或进入全屏。轻点地图可隐藏或显示工具栏。
 3. 点左上角城市名换城市。绿点表示已经下载，重新打开应用时会回到上次的城市。
 4. 点 **更新地图** 获取该城市的新图。自动下载失败时可以重试，或去官网长按图片保存。动态图可以尝试 **保存页面**。取消或失败都会保留已有地图。
+5. 在首页或换城列表中，**长按带绿点的城市**，核对城市名和预计释放的空间，再点 **删除**。城市仍在列表中，随时可以重新下载。删除当前地图会回到该城市的下载页。
 
 ## 三种更新分别做什么
 
@@ -54,7 +55,7 @@ node sample/src/test/js/find-map.test.js
 node --test tools/update-strategy.test.js
 ```
 
-- `:sample` 是当前应用。调试包在 `sample/build/outputs/apk/debug/sample-debug.apk`，包名带 `.debug`，可与正式版共存。正式版包名为 `com.xiaoming.gzmetro`。发布前请使用原签名证书签署正式包。
+- `:sample` 是当前应用。调试包在 `sample/build/outputs/apk/debug/sample-debug.apk`，包名带 `.debug`，可与正式版共存。正式版包名为 `com.xiaoming.gzmetro`。发布前请用原证书[在命令行签名](doc/strategies.md#发布-apk)。
 - `:library2` 提供大图浏览器。缩放时预加载目标区域，在内存中复用附近的图块。大图刚打开时，部分细节需要等后台解码完成。
 - `:updater` 来自独立子模块 [RC Updater Android](https://github.com/CandyTek/github-rc-updater-android)，随包提供 Apache 2.0 许可和 NOTICE。[html2canvas](sample/src/main/assets/vendor/html2canvas-LICENSE.txt) 用于合成网页地图。[PNGJ](sample/src/androidTest/assets/vendor/pngj-NOTICE.txt) 仅用于生成测试图片。
 - 自动提取与手动浏览仅使用 HTTP(S)，不开放本地文件访问或 JavaScript 原生接口。跨域重定向不携带原站 Cookie。

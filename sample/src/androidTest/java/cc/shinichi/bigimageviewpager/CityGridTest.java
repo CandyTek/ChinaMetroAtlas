@@ -12,8 +12,12 @@ import android.widget.LinearLayout;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
+import java.io.File;
+import java.io.FileOutputStream;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -21,8 +25,13 @@ import static org.junit.Assert.*;
 
 public final class CityGridTest {
     private final Context app = ApplicationProvider.getApplicationContext();
+    @Rule public final TemporaryFolder folder = new TemporaryFolder(app.getCacheDir());
 
-    @Test public void welcomeAndDialogKeepOrderAndTouchTargetsAcrossFontSizes() {
+    @Test public void welcomeAndDialogKeepOrderAndTouchTargetsAcrossFontSizes() throws Exception {
+        City first = App.strategies(app).catalog().cities.get(0);
+        try (FileOutputStream file = new FileOutputStream(new File(folder.newFolder("maps"), first.mapFileName()))) {
+            file.write(1);
+        }
         InstrumentationRegistry.getInstrumentation().runOnMainSync(() -> {
             for (boolean dialog : new boolean[]{false, true}) {
                 check(360, 640, 1f, dialog);
@@ -39,12 +48,15 @@ public final class CityGridTest {
         config.screenHeightDp = heightDp;
         config.fontScale = scale;
         config.orientation = heightDp < widthDp ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
-        Context ctx = new ContextThemeWrapper(app.createConfigurationContext(config), R.style.AppTheme);
+        Context ctx = new ContextThemeWrapper(app.createConfigurationContext(config), R.style.AppTheme) {
+            @Override public File getFilesDir() { return folder.getRoot(); }
+        };
         View root = LayoutInflater.from(ctx).inflate(R.layout.cities, null);
         if (!dialog) root.setId(R.id.welcome);
         List<City> cities = App.strategies(app).catalog().cities;
         AtomicReference<City> selected = new AtomicReference<>();
-        new CityGrid(root).fill(cities, cities.get(0), selected::set);
+        AtomicReference<City> delete = new AtomicReference<>();
+        new CityGrid(root).fill(cities, cities.get(0), selected::set, delete::set);
         float density = ctx.getResources().getDisplayMetrics().density;
         int width = (dialog ? Math.min(528, widthDp - 36) : Math.min(560, widthDp)) - 32;
         root.measure(View.MeasureSpec.makeMeasureSpec(Math.round(width * density), View.MeasureSpec.EXACTLY),
@@ -62,9 +74,16 @@ public final class CityGridTest {
                 String message = widthDp + "dp font=" + scale + " dialog=" + dialog + " city=" + city.id;
                 assertEquals(message, city.label, button.getText().toString());
                 assertEquals(message, 1, button.getLineCount());
-                boolean saved = MapStorage.mapFile(ctx, city).length() > 0;
-                String spoken = city.label + (saved ? "，" + ctx.getString(R.string.available) : "");
+                boolean saved = count == 0;
+                String spoken = saved ? ctx.getString(R.string.saved_city, city.label) : city.label;
                 assertEquals(message, spoken, button.getContentDescription().toString());
+                assertEquals(message, saved, button.isLongClickable());
+                if (saved) {
+                    selected.set(null);
+                    assertTrue(message, button.performLongClick());
+                    assertSame(message, city, delete.get());
+                    assertNull(message, selected.get());
+                }
                 assertEquals(message, count == 0, button.isSelected());
                 assertTrue(message, button.getHeight() >= Math.round(48 * density));
                 assertTrue(message, button.getWidth() >= Math.round(48 * density));
@@ -74,5 +93,8 @@ public final class CityGridTest {
             }
         }
         assertEquals(cities.size(), count);
+        assertSame(cities.get(0), delete.get());
+        assertEquals(View.VISIBLE, root.findViewById(R.id.legend).getVisibility());
+        assertTrue(root.findViewById(R.id.cities_title).getWidth() > 0);
     }
 }

@@ -43,13 +43,29 @@ final class MapStorage {
         return map.getName() + ":" + inode + ":" + map.lastModified() + ":" + map.length();
     }
 
+    private static File legacyMap(Context context) {
+        return new File(context.getFilesDir(), "subway-map.img");
+    }
+
     static void migrateLegacyMap(Context context) {
-        File legacy = new File(context.getFilesDir(), "subway-map.img");
+        File legacy = legacyMap(context);
         File target = new File(new File(context.getFilesDir(), "maps"), City.DEFAULT_ID + ".img");
         if (legacy.isFile() && !target.exists()) {
             File parent = target.getParentFile();
             if (parent != null && (parent.isDirectory() || parent.mkdirs())) legacy.renameTo(target);
         }
+    }
+
+    static boolean deleteMap(Context context, City city, String expectedVersion) {
+        File map = mapFile(context, city);
+        // A replacement downloaded while the confirmation was open was never confirmed.
+        if (!map.isFile() || !version(map).equals(expectedVersion)) return false;
+        if (City.DEFAULT_ID.equals(city.id)) {
+            // An older Guangzhou file must not be migrated back on the next launch.
+            File legacy = legacyMap(context);
+            if (legacy.isFile() && !legacy.delete()) return false;
+        }
+        return map.delete();
     }
 
     /** Stream to disk, validate with the viewer's decoder, then atomically replace the old map. */

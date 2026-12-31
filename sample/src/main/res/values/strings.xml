@@ -10,7 +10,13 @@
     <string name="offline_hint">下载后，没网也能看</string>
     <string name="manual_hint">长按线路图即可保存</string>
     <string name="broken_map">地图无法打开，请重新下载</string>
-    <string name="available">已下载</string>
+    <string name="available">已下载 · 长按删除地图</string>
+    <string name="saved_city">%1$s，已下载，长按可删除地图</string>
+    <string name="delete_map_title">删除%1$s离线地图？</string>
+    <string name="delete_map_message">可释放约 %1$s 空间。以后可以重新下载。</string>
+    <string name="delete_map">删除</string>
+    <string name="map_deleted">已删除%1$s离线地图</string>
+    <string name="delete_map_failed">未能删除%1$s离线地图，请重试</string>
     <string name="saved_date">%1$s 保存</string>
     <string name="choose_city">选择城市</string>
     <string name="city_picker_title">%1$s，切换城市</string>

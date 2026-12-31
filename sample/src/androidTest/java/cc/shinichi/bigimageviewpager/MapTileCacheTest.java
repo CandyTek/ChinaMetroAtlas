@@ -31,6 +31,33 @@ public final class MapTileCacheTest {
     private final Context app = ApplicationProvider.getApplicationContext();
     @Rule public final TemporaryFolder temp = new TemporaryFolder(app.getCacheDir());
 
+    @Test public void deleteOnlyTheConfirmedCityAndDoNotRestoreLegacyGuangzhou() throws Exception {
+        Context context = new ContextWrapper(app) {
+            @Override public File getFilesDir() { return temp.getRoot(); }
+        };
+        CityCatalog catalog = App.strategies(app).catalog();
+        City guangzhou = catalog.get(City.DEFAULT_ID);
+        City other = catalog.get("shanghai");
+        temp.newFolder("maps");
+        File old = temp.newFile("subway-map.img");
+        File gz = MapStorage.mapFile(context, guangzhou);
+        File sh = MapStorage.mapFile(context, other);
+        assertTrue(gz.createNewFile());
+        assertTrue(sh.createNewFile());
+        String confirmed = MapStorage.version(sh);
+        android.system.Os.rename(temp.newFile().getPath(), sh.getPath());
+        assertFalse(MapStorage.deleteMap(context, other, confirmed));
+        assertTrue(sh.isFile());
+        assertTrue(MapStorage.deleteMap(context, other, MapStorage.version(sh)));
+        assertFalse(sh.exists());
+        assertTrue(gz.exists());
+        assertTrue(old.exists());
+        assertTrue(MapStorage.deleteMap(context, guangzhou, MapStorage.version(gz)));
+        MapStorage.migrateLegacyMap(context);
+        assertFalse(gz.exists());
+        assertFalse(old.exists());
+    }
+
     @Test public void onlyChangedAndValidImagesReplaceAnExistingMap() throws Exception {
         Context context = new ContextWrapper(app) {
             @Override public File getFilesDir() { return temp.getRoot(); }
