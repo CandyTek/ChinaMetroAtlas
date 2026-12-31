@@ -35,6 +35,14 @@ final class MapStorage {
         return new File(new File(context.getFilesDir(), "maps"), city.mapFileName());
     }
 
+    static String version(File map) {
+        // Atomic replacement changes the inode even for a same-size image in the same second.
+        long inode = 0;
+        try { inode = Os.stat(map.getPath()).st_ino; }
+        catch (ErrnoException ignored) { /* The viewer handles a missing file. */ }
+        return map.getName() + ":" + inode + ":" + map.lastModified() + ":" + map.length();
+    }
+
     static void migrateLegacyMap(Context context) {
         File legacy = new File(context.getFilesDir(), "subway-map.img");
         File target = new File(new File(context.getFilesDir(), "maps"), City.DEFAULT_ID + ".img");
@@ -76,12 +84,12 @@ final class MapStorage {
     private static void commit(Context context, City city, File temporary, Cancellation cancelled) throws IOException {
         checkCancelled(cancelled);
         File target = mapFile(context, city);
-        // Keep a previously validated map and its complete tile index on an identical download.
-        if (target.length() == temporary.length() && MapTileCache.indexed(context.getCacheDir(), target)
+        // A second download of the same bytes must not invalidate the open map.
+        if (target.isFile() && target.length() == temporary.length()
                 && identical(target, temporary, cancelled)) return;
         File directory = target.getParentFile();
         if (directory == null || (!directory.isDirectory() && !directory.mkdirs())) throw new IOException("Cannot create map directory");
-        validateAndReplace(temporary, target, context.getCacheDir(), cancelled);
+        validateAndReplace(temporary, target, cancelled);
     }
 
     private static boolean identical(File first, File second, Cancellation cancelled) throws IOException {
@@ -156,7 +164,7 @@ final class MapStorage {
     }
 
     @SuppressWarnings("deprecation")
-    private static void validateAndReplace(File file, File target, File cacheDir, Cancellation cancelled) throws IOException {
+    private static void validateAndReplace(File file, File target, Cancellation cancelled) throws IOException {
         if (file.length() > MAX_BYTES) throw new IOException("Map too large");
         BitmapRegionDecoder decoder = BitmapRegionDecoder.newInstance(file.getAbsolutePath(), false);
         if (decoder == null) throw new IOException("Invalid map image");
@@ -171,7 +179,9 @@ final class MapStorage {
             }
             BitmapFactory.Options options = new BitmapFactory.Options();
             int width = decoder.getWidth(), height = decoder.getHeight();
-            options.inSampleSize = MapTileCache.previewSample(width, height);
+            // This process validates downloads only. The viewer owns all zoom data in RAM.
+            options.inSampleSize = 1;
+            while (Math.max(width, height) / options.inSampleSize > 512) options.inSampleSize *= 2;
             Rect bounds = new Rect(0, 0, width, height);
             Bitmap preview;
             try {
@@ -181,12 +191,10 @@ final class MapStorage {
                 preview = decoder.decodeRegion(bounds, options);
             }
             if (preview == null) throw new IOException("Cannot decode map");
+            preview.recycle();
             checkCancelled(cancelled);
             try { Os.rename(file.getAbsolutePath(), target.getAbsolutePath()); }
             catch (ErrnoException error) { throw new IOException("Cannot save map", error); }
-            MapTileCache cache = MapTileCache.prepare(cacheDir, target, width, height);
-            if (cache != null) cache.preview(preview, options.inSampleSize);
-            else preview.recycle();
         } finally {
             decoder.recycle();
         }

@@ -14,10 +14,14 @@ public final class MapRegionDecoder extends SkiaImageRegionDecoder {
     private MapTileCache tiles;
     private final Object original = new Object();
 
+    public MapRegionDecoder() {
+        super(Bitmap.Config.ARGB_8888);
+    }
+
     @Override public Point init(Context context, Uri uri) throws Exception {
         Point size = super.init(context, uri);
         if ("file".equals(uri.getScheme()) && uri.getPath() != null) {
-            tiles = MapTileCache.prepare(context.getCacheDir(), new File(uri.getPath()), size.x, size.y);
+            tiles = MapTileCache.prepare(new File(uri.getPath()), size.x, size.y);
         }
         return size;
     }
@@ -26,24 +30,19 @@ public final class MapRegionDecoder extends SkiaImageRegionDecoder {
         if (tiles == null) return super.decodeRegion(rect, sample);
         Bitmap cached = tiles.read(rect, sample);
         if (cached != null) return cached;
-        // Skia serializes reads internally. A queued tile may already be on disk
+        // Skia serializes reads internally. A queued tile may already be in memory
         // by the time the preceding read finishes, so check again after waiting.
         synchronized (original) {
-            cached = tiles.read(rect, sample);
-            if (cached != null) return cached;
-            int initial = tiles.initialSample(rect, sample);
-            if (initial < sample) {
-                try {
-                    tiles.preview(super.decodeRegion(rect, initial), initial);
-                    cached = tiles.read(rect, sample);
-                    if (cached != null) return cached;
-                } catch (OutOfMemoryError ignored) {
-                    // The regular overview is smaller and can still be displayed.
-                }
+            if (tiles.covers(rect)) {
+                cached = tiles.read(rect, sample);
+                if (cached != null) return cached;
             }
-            Bitmap bitmap = super.decodeRegion(rect, sample);
-            tiles.rememberOverview(rect, sample, bitmap);
-            return bitmap;
+            return super.decodeRegion(rect, sample);
         }
+    }
+
+    @Override public void recycle() {
+        if (tiles != null) tiles.close();
+        super.recycle();
     }
 }

@@ -35,7 +35,10 @@ public class MainActivity2 extends Activity {
     private static final String IMAGE_STATE = "image_state";
     private static final String MAP_VERSION = "map_version";
     private static final int SAVE_MAP = 1;
-    private static final ExecutorService IMAGE_WORKERS = Executors.newFixedThreadPool(3);
+    // A zoom centred on a tile corner needs four independent regions at once.
+    private static final ExecutorService IMAGE_WORKERS = Executors.newFixedThreadPool(
+            Runtime.getRuntime().availableProcessors() >= 4 && Runtime.getRuntime().maxMemory() >= (256L << 20)
+                    ? 4 : 3);
 
     private SubsamplingScaleImageView imageView;
     private String loadedVersion;
@@ -156,7 +159,7 @@ public class MainActivity2 extends Activity {
         findViewById(R.id.switch_city).setContentDescription(getString(R.string.city_picker_title, city.label));
         showSavedDate();
         imageView.setContentDescription(getString(R.string.map_label, city.label));
-        String version = city.id + ":" + map.lastModified() + ":" + map.length();
+        String version = MapStorage.version(map);
         if (!version.equals(loadedVersion)) {
             findViewById(R.id.loading).setVisibility(View.VISIBLE);
             loadedVersion = version;
@@ -206,15 +209,16 @@ public class MainActivity2 extends Activity {
 
     @SuppressWarnings("deprecation")
     private void openUpdater() {
-        startActivityForResult(new Intent(this, UpdateMapActivity.class).putExtra("city", city.id), SAVE_MAP);
+        startActivityForResult(new Intent(this, UpdateMapActivity.class)
+                .putExtra("city", city.scriptConfig), SAVE_MAP);
     }
 
     @Override @SuppressWarnings("deprecation")
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == SAVE_MAP) BrowserSession.cleanAfterReturn(getApplicationContext());
         if (requestCode == SAVE_MAP && resultCode == RESULT_OK) {
             justSaved = true;
-            loadedVersion = null;
             restoredState = null;
         }
     }

@@ -1527,9 +1527,17 @@ public class SubsamplingScaleImageView extends View {
                 subTileHeight = sTileHeight / sampleSize;
             }
             if (detailTileSize > 0 && sampleSize < fullImageSampleSize) {
-                // Align detail requests to the application's independently cached source tiles.
-                sTileWidth = Math.min(detailTileSize, maxTileDimensions.x) * sampleSize;
-                sTileHeight = Math.min(detailTileSize, maxTileDimensions.y) * sampleSize;
+                int width = Math.min(detailTileSize, maxTileDimensions.x);
+                int height = Math.min(detailTileSize, maxTileDimensions.y);
+                // Short, full-width strips let a scanline decoder read each row once at
+                // the first zoom levels. Keep the same per-tile pixel and texture limits.
+                int levelWidth = (sWidth() + sampleSize - 1) / sampleSize;
+                if (levelWidth > width && levelWidth <= maxTileDimensions.x && levelWidth <= 3 * width) {
+                    height = Math.max(1, width * height / levelWidth);
+                    width = levelWidth;
+                }
+                sTileWidth = width * sampleSize;
+                sTileHeight = height * sampleSize;
                 xTiles = (sWidth() + sTileWidth - 1) / sTileWidth;
                 yTiles = (sHeight() + sTileHeight - 1) / sTileHeight;
             }
@@ -1740,7 +1748,7 @@ public class SubsamplingScaleImageView extends View {
         this.maxTileHeight = maxPixels;
     }
 
-    /** Align zoom layers to a fixed grid while allowing larger overview tiles. Set before setImage. */
+    /** Set the pixel budget of each detail tile to edge squared. Set before setImage. */
     public void setDetailTileSize(int edge) {
         if (edge < 128 || edge > 4096) throw new IllegalArgumentException("Invalid detail tile size");
         detailTileSize = edge;

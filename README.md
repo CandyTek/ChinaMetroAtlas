@@ -50,9 +50,14 @@ node --test tools/update-strategy.test.js
 ```
 
 - `:sample` 是当前应用。调试包在 `sample/build/outputs/apk/debug/sample-debug.apk`，包名带 `.debug`，可与正式版共存。正式版包名为 `com.xiaoming.gzmetro`。发布前请使用原签名证书签署正式包。
-- `:library2` 提供单张大图浏览器。缩放时预加载目标区域，按内存预算复用附近的图块。首次打开大图时会在后台建立图块缓存，准备完成前可能短暂显示较低清晰度的图。
-- `:updater` 来自独立子模块 [RC Updater Android](https://github.com/CandyTek/github-rc-updater-android)，随包提供 Apache 2.0 许可和 NOTICE。[PNGJ](sample/src/main/assets/vendor/pngj-NOTICE.txt) 用于逐行切分 PNG，[html2canvas](sample/src/main/assets/vendor/html2canvas-LICENSE.txt) 用于合成网页中的地图。
-- 每个城市的文件是 `files/maps/<id>.img`。下载上限 64 MiB，验证可解码后再原子替换。图块缓存可随时清理，按约 160 MiB 总预算回收。清除应用数据或卸载会删除离线地图。
-- 自动提取与手动浏览仅使用 HTTP(S)，不开放本地文件访问或 JavaScript 原生接口。跨域重定向不携带原站 Cookie。退出更新页时清理 WebView 缓存、浏览记录和网站存储。
+- `:library2` 提供大图浏览器。缩放时预加载目标区域，在内存中复用附近的图块。大图刚打开时，部分细节需要等后台解码完成。
+- `:updater` 来自独立子模块 [RC Updater Android](https://github.com/CandyTek/github-rc-updater-android)，随包提供 Apache 2.0 许可和 NOTICE。[html2canvas](sample/src/main/assets/vendor/html2canvas-LICENSE.txt) 用于合成网页地图。[PNGJ](sample/src/androidTest/assets/vendor/pngj-NOTICE.txt) 仅用于生成测试图片。
+- 自动提取与手动浏览仅使用 HTTP(S)，不开放本地文件访问或 JavaScript 原生接口。跨域重定向不携带原站 Cookie。
+
+## 离线地图占用多少空间
+
+以下说明对应主分支。每座城市只保存一张 `files/maps/<id>.img`。官网下载的图片按原文件保存，网页渲染的地图保存为无损 PNG。单次下载上限为 64 MiB，更新时会暂存新图，验证通过后再替换旧图。内容相同时保留原文件和当前缩放位置。清除应用数据或卸载会删除离线地图。
+
+打开离线地图时无需启动 WebView。缩放用的索引和图块只放在内存里。退出下载页后，应用自动清理网页数据和未完成的下载。若应用被强行停止，下次启动会补做清理，也会移除旧版的磁盘图块缓存。Android 在使用期间仍可能产生少量临时缓存。
 
 [规则字段、发布步骤和设备验证](doc/strategies.md)

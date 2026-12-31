@@ -31,7 +31,7 @@ public final class MapTileCacheTest {
     private final Context app = ApplicationProvider.getApplicationContext();
     @Rule public final TemporaryFolder temp = new TemporaryFolder(app.getCacheDir());
 
-    @Test public void failedOrCancelledSaveDoesNotReplaceExistingMap() throws Exception {
+    @Test public void onlyChangedAndValidImagesReplaceAnExistingMap() throws Exception {
         Context context = new ContextWrapper(app) {
             @Override public File getFilesDir() { return temp.getRoot(); }
             @Override public File getCacheDir() { return temp.getRoot(); }
@@ -44,6 +44,10 @@ public final class MapTileCacheTest {
             MapStorage.saveBitmap(context, city, bitmap, () -> false);
             File saved = MapStorage.mapFile(context, city);
             long identity = android.system.Os.stat(saved.getPath()).st_ino;
+            String oldVersion = MapStorage.version(saved);
+            MapStorage.saveBitmap(context, city, bitmap, () -> false);
+            assertEquals(identity, android.system.Os.stat(saved.getPath()).st_ino);
+            assertEquals(oldVersion, MapStorage.version(saved));
             File invalid = temp.newFile("invalid.part");
             try (FileOutputStream out = new FileOutputStream(invalid)) { out.write(new byte[1024]); }
             assertThrows(IOException.class, () -> MapStorage.saveRenderedFile(context, city, invalid, () -> false));
@@ -54,6 +58,8 @@ public final class MapTileCacheTest {
             bitmap.eraseColor(Color.RED);
             MapStorage.saveBitmap(context, city, bitmap, () -> false);
             assertNotEquals(identity, android.system.Os.stat(saved.getPath()).st_ino);
+            assertNotEquals(oldVersion, MapStorage.version(saved));
+            assertArrayEquals(new File[]{saved}, saved.getParentFile().listFiles());
         } finally { bitmap.recycle(); }
     }
 
@@ -78,24 +84,20 @@ public final class MapTileCacheTest {
             writer.end();
         } finally { writer.close(); }
 
-        assertNull(MapTileCache.prepare(temp.getRoot(), file, 400, 400));
-        MapTileCache cache = MapTileCache.prepare(temp.getRoot(), file, width, height);
+        assertNull(MapTileCache.prepare(file, 400, 400));
+        MapTileCache cache = MapTileCache.prepare(file, width, height);
         assertNotNull(cache);
         Rect last = new Rect(edge * 5, edge * 3, width, height);
-        File root = new File(temp.getRoot(), "map-tiles-v1");
         long deadline = SystemClock.elapsedRealtime() + 20_000;
-        File[] dirs;
+        Bitmap tile;
         do {
             SystemClock.sleep(50);
-            dirs = root.listFiles();
-        } while ((dirs == null || dirs.length == 0 || !new File(dirs[0], "ready").isFile())
-                && SystemClock.elapsedRealtime() < deadline);
-        assertNotNull(dirs);
-        assertEquals(1, dirs.length);
-        assertTrue(new File(dirs[0], "ready").isFile());
+            tile = cache.read(last, 1);
+        } while (tile == null && SystemClock.elapsedRealtime() < deadline);
+        assertArrayEquals(new File[]{file}, temp.getRoot().listFiles());
 
-        Bitmap tile = cache.read(last, 1);
         assertNotNull(tile);
+        assertTrue(cache.covers(last));
         assertEquals(last.width(), tile.getWidth());
         assertEquals(last.height(), tile.getHeight());
         assertEquals(0x8000ff00, tile.getPixel(last.width() - 1, last.height() - 1));
@@ -109,7 +111,8 @@ public final class MapTileCacheTest {
         assertEquals(0x8000ff00, adjacent.getPixel(edge - 1, edge - 1));
         adjacent.recycle();
 
-        assertTrue(new File(dirs[0], "0-0.png").delete());
+        cache.close();
+        assertFalse(cache.covers(last));
         assertNull(cache.read(new Rect(0, 0, edge, edge), 1));
         assertNull(cache.read(new Rect(0, 0, edge * 2, edge * 2), 2));
         assertTrue(file.isFile());

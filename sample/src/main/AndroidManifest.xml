@@ -20,6 +20,7 @@
 		<activity android:name=".SettingsActivity" android:exported="false" />
 		<activity
 			android:name=".UpdateMapActivity"
+			android:process=":map"
 			android:exported="false" />
 		<activity
 			android:name=".MainActivity2"

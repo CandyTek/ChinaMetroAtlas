@@ -89,17 +89,45 @@ adb -s $device install -r sample/build/outputs/apk/debug/sample-debug.apk
 adb -s $device install -r sample/build/outputs/apk/androidTest/debug/sample-debug-androidTest.apk
 $runner = 'com.xiaoming.gzmetro.debug.test/androidx.test.runner.AndroidJUnitRunner'
 adb -s $device shell am instrument -w $runner
+# 已下载广州、上海、成都三张地图时，额外逐像素对比原图与内存分区解码结果
+adb -s $device shell am instrument -w -e compare guangzhou:shanghai:chengdu -e class cc.shinichi.bigimageviewpager.MapBandsTest $runner
 $bench = 'cc.shinichi.bigimageviewpager.ZoomBenchmark'
 adb -s $device shell am instrument -w -e class $bench $runner
 adb -s $device shell am instrument -w -e levels true -e class $bench $runner
 adb -s $device logcat -d -s MetroBench:I
 ```
 
-测速从全图开始，轮流选择中心和偏离中心的位置，记录动画开始到目标倍率下所有可见图块就绪的耗时。每次包含 280 毫秒动画。首次生成图块与缓存就绪后的表现需要分开比较。没有已下载地图时会跳过测速。
+测速从全图开始，轮流选择中心和偏离中心的位置，记录动画开始到目标倍率下所有可见图块就绪的耗时。每次包含 280 毫秒动画。使用 `-e levels true` 可测连续放大的各个倍率。全图首次显示时间单独记录为 `overview`。没有已下载地图时会跳过测速。
 
-### 1.6 版测试记录
+### 主分支的存储验证
 
-在同一台 Android 13 测试设备上，使用 1080 × 1920 竖屏和相同的地图文件，每张图从全图放到最大 6 次。表中采用 6 次里最慢的一次。新版已生成本地图块缓存。
+每座城市保留一份原文件。下载页使用独立的 `:map` 进程，只在访问网页时初始化 WebView。下载进程持有文件锁期间，主进程不会清理它正在使用的文件。关闭下载页后，主进程等文件锁释放再清理网页资料和未完成的下载。启动时会补做清理，并移除 1.6 版的 `cache/map-tiles-v1`。用户设置、已验证的规则和离线地图都保留。
+
+查看器按需在内存中为大图建立索引，切换地图时释放。可支持的单扫描基线 JPEG 使用原始压缩系数，非交错 PNG 在不依赖上一行的地方切分。索引数据预算取 24 MiB 和应用最大堆内存的 1/12 中较小的值，不含屏幕上正在显示的位图。若格式不支持、内存不足或索引尚未就绪，查看器可以直接从原图解码。
+
+在同一台 Android 13 测试机上，用 1.6 调试包下载广州线路图，待图块生成完毕后记录占用。随后用主分支的调试包覆盖安装，再次更新同一张图并返回主屏幕。全程无需手动清理应用数据。系统设置中“存储和缓存”的读数如下。原图为 10,420,604 字节，升级和重复下载前后的文件编号、SHA-256 都相同。
+
+| 系统显示项 | 1.6 | 主分支 |
+| --- | ---: | ---: |
+| 应用大小 | 438 kB | 331 kB |
+| 用户数据 | 14.97 MB | 10.44 MB |
+| 缓存 | 17.15 MB | 0 B |
+| 总计 | 32.56 MB | 10.77 MB |
+
+系统会按需重建图形缓存，实际读数可能变化。要核对各目录，可在关闭下载页几秒后运行以下命令。调试包可用 `run-as`，正式包不可用。为避免测试数据影响测量，请在运行仪器测试之前读数。
+
+```powershell
+adb -s $device shell run-as com.xiaoming.gzmetro.debug du -ak .
+adb -s $device shell "run-as com.xiaoming.gzmetro.debug sh -c 'sha256sum files/maps/*.img'"
+```
+
+广州、上海和成都三张图合计 23,902,221 字节，三张图的 SHA-256 都与 1.6 下载的原图相同。上面 `du` 命令报告的应用私有数据目录从 68,739 KiB 降至 23,404 KiB，减少约 66%。该命令统计文件系统已分配的空间，不包含 APK，和系统设置的总计口径不同。
+
+同一设备上，按上面的测速命令从全图放到最大 6 次。广州和成都的全图首次显示分别耗时 466 和 1,654 毫秒，6 次放大中最慢的一次分别为 320 和 316 毫秒，包含动画。测试使用 1080 × 1920 竖屏，速度随图片、设备和后台负载变化。
+
+### 1.6 版历史测速
+
+在同一台 Android 13 测试设备上，使用 1080 × 1920 竖屏和相同的地图文件，每张图从全图放到最大 6 次。表中采用 6 次里最慢的一次。1.6 版已生成本地图块缓存。
 
 | 地图 | 原图尺寸 | 改动前 | 1.6 版 |
 | --- | --- | --- | --- |

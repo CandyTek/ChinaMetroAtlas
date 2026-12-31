@@ -33,7 +33,7 @@ android {
 dependencies {
     implementation project(':library2')
     implementation project(':updater')
-    implementation 'ar.com.hjg:pngj:2.1.0'
+    androidTestImplementation 'ar.com.hjg:pngj:2.1.0'
     testImplementation 'junit:junit:4.13.2'
     testImplementation 'org.json:json:20231013'
     androidTestImplementation 'androidx.test:runner:1.5.2'

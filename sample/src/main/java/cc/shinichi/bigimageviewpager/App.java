@@ -17,11 +17,16 @@ public class App extends Application {
 
     @Override public void onCreate() {
         super.onCreate();
-        android.webkit.WebView.enableSlowWholeDocumentDraw();
+        if (BrowserSession.isDownloadProcess(this)) return;
         Updater.init(this, REPO, "sample-release", "lite", BuildConfig.VERSION_NAME, App::open,
                 Collections.singletonMap("lite", R.string.standard_edition));
         strategies = new StrategySync(this);
-        WebViewMetricsCleanup.cleanWhenIdle(this);
+        BrowserSession.cleanAfterStart(this);
+    }
+
+    @Override public void onTrimMemory(int level) {
+        super.onTrimMemory(level);
+        if (level >= TRIM_MEMORY_UI_HIDDEN && strategies != null) BrowserSession.onUiHidden(this);
     }
 
     static StrategySync strategies(Context context) {

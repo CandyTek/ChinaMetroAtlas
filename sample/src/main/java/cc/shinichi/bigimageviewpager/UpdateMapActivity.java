@@ -24,7 +24,6 @@ import android.webkit.WebSettings;
 import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
-import android.webkit.WebViewDatabase;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -66,6 +65,7 @@ public class UpdateMapActivity extends Activity {
     private int pageGeneration;
     private int automaticNavigations;
     private volatile boolean destroyed;
+    private boolean entered;
     private String findMapScript;
     private String captureScript;
     private String renderScript;
@@ -86,7 +86,17 @@ public class UpdateMapActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        city = App.strategies(this).catalog().get(getIntent().getStringExtra("city"));
+        try {
+            // Use the exact validated rules that the user saw, even if a sync finishes meanwhile.
+            city = new City(new JSONObject(getIntent().getStringExtra("city")));
+            BrowserSession.enter(this);
+            entered = true;
+        } catch (Exception error) {
+            Log.w("MapUpdate", "Cannot start map session", error);
+            Toast.makeText(this, R.string.map_update_failed, Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
         setContentView(R.layout.activity_update_map);
         ((TextView) findViewById(R.id.screen_title)).setText(getString(
                 MapStorage.mapFile(this, city).isFile() ? R.string.update_city : R.string.download_city, city.label));
@@ -163,7 +173,7 @@ public class UpdateMapActivity extends Activity {
     @SuppressLint("SetJavaScriptEnabled")
     private void ensureBrowser() {
         if (webView != null) return;
-        WebViewMetricsCleanup.onWebViewOpened();
+        BrowserSession.beforeFirstWebView();
         if (BuildConfig.DEBUG) WebView.setWebContentsDebuggingEnabled(true);
         webView = new WebView(this);
         ((FrameLayout) findViewById(R.id.page)).addView(webView, 0, new FrameLayout.LayoutParams(-1, -1));
@@ -641,11 +651,11 @@ public class UpdateMapActivity extends Activity {
         if (certificatePrompt != null) certificatePrompt.dismiss();
         certificateConsent.clear();
         if (download != null) download.cancel(true);
-        // Let queued chunk writers observe cancellation and remove their temporary files.
         executor.shutdown();
         handler.removeCallbacksAndMessages(null);
         clearAndDestroyWebView();
         super.onDestroy();
+        if (entered) BrowserSession.leave(isChangingConfigurations());
     }
 
     @SuppressWarnings("deprecation")
@@ -659,15 +669,11 @@ public class UpdateMapActivity extends Activity {
         webView.clearFormData();
         webView.clearSslPreferences();
         WebStorage.getInstance().deleteAllData();
-        WebViewDatabase database = WebViewDatabase.getInstance(getApplicationContext());
-        database.clearFormData();
-        database.clearHttpAuthUsernamePassword();
         CookieManager cookies = CookieManager.getInstance();
         cookies.removeAllCookies(removed -> cookies.flush());
         if (webView.getParent() instanceof ViewGroup) ((ViewGroup) webView.getParent()).removeView(webView);
         webView.removeAllViews();
         webView.destroy();
         webView = null;
-        WebViewMetricsCleanup.onWebViewClosed(getApplicationContext());
     }
 }
