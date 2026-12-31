@@ -3,10 +3,6 @@ package cc.shinichi.bigimageviewpager;
 import android.content.Context;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
-import android.text.SpannableString;
-import android.text.Spanned;
-import android.text.style.ForegroundColorSpan;
-import android.text.style.RelativeSizeSpan;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.Button;
@@ -56,17 +52,10 @@ final class CityGrid {
     }
 
     private View cell(City city, boolean selected, boolean saved, Selection selection) {
-        String mileage = context.getString(R.string.mileage_km, city.mileageKm);
-        SpannableString title = new SpannableString(city.label + "\n" + mileage);
-        int start = city.label.length() + 1;
-        title.setSpan(new RelativeSizeSpan(.72f), start, title.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        int color = context.getResources().getColor(selected ? R.color.teal : R.color.muted);
-        title.setSpan(new ForegroundColorSpan(color), start, title.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-
         Button button = new Button(context);
         button.setAllCaps(false);
-        button.setText(title);
-        button.setContentDescription(city.label + "，" + mileage + (saved ? "，" + context.getString(R.string.available) : ""));
+        button.setText(city.label);
+        button.setContentDescription(city.label + (saved ? "，" + context.getString(R.string.available) : ""));
         button.setTextSize(16);
         button.setTextColor(context.getResources().getColor(selected ? R.color.teal : R.color.ink));
         button.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);

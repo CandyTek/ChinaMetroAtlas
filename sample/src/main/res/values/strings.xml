@@ -13,7 +13,6 @@
     <string name="available">已下载</string>
     <string name="saved_date">%1$s 保存</string>
     <string name="choose_city">选择城市</string>
-    <string name="mileage_km">%1$d 公里</string>
     <string name="city_picker_title">%1$s，切换城市</string>
     <string name="map_label">%1$s地铁线路图</string>
     <string name="map_gestures">双指缩放，轻点地图隐藏按钮</string>

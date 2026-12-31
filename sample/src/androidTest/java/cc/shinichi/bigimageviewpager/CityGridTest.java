@@ -60,10 +60,12 @@ public final class CityGridTest {
                 City city = cities.get(count);
                 Button button = (Button) cell.getChildAt(0);
                 String message = widthDp + "dp font=" + scale + " dialog=" + dialog + " city=" + city.id;
-                assertEquals(message, city.label + "\n" + ctx.getString(R.string.mileage_km, city.mileageKm),
-                        button.getText().toString());
+                assertEquals(message, city.label, button.getText().toString());
+                assertEquals(message, 1, button.getLineCount());
+                boolean saved = MapStorage.mapFile(ctx, city).length() > 0;
+                String spoken = city.label + (saved ? "，" + ctx.getString(R.string.available) : "");
+                assertEquals(message, spoken, button.getContentDescription().toString());
                 assertEquals(message, count == 0, button.isSelected());
-                assertEquals(message, 2, button.getLineCount());
                 assertTrue(message, button.getHeight() >= Math.round(48 * density));
                 assertTrue(message, button.getWidth() >= Math.round(48 * density));
                 assertTrue(message, Math.abs(cell.getWidth() - ((ViewGroup) grid.getChildAt(0)).getChildAt(j).getWidth()) <= 1);
