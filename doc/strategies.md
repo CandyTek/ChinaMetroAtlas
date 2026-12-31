@@ -1,6 +1,6 @@
 # 地图规则维护与发布
 
-[返回项目首页](../README.md) · [打开配置文件](../sample/src/main/assets/map-strategies-v2.json) · [打开 GitHub Actions](https://github.com/CandyTek/ChinaMetroAtlas/actions/workflows/map-strategies.yml)
+[返回项目首页](../README.md) · [使用指南](guide.md) · [打开配置文件](../sample/src/main/assets/map-strategies-v2.json) · [打开 GitHub Actions](https://github.com/CandyTek/ChinaMetroAtlas/actions/workflows/map-strategies.yml)
 
 ## 规则兼容性
 
@@ -93,6 +93,23 @@
 
 优先请求 GitHub Raw，网络请求失败时尝试 GitHub Contents API。新版本通过检查后原子写入应用私有空间，下载中的任务继续使用开始时的规则。离线、超时、配置损坏、旧版本或城市不完整时保留可用配置。规则更新不会主动下载或替换离线地图。
 
+## 构建与验证
+
+使用 JDK 17 或 21、Android SDK 35 和仓库自带的 Gradle Wrapper。首次克隆需要拉取 RC Updater 子模块。Windows 可把下面命令中的 `./gradlew` 换为 `.\gradlew.bat`。
+
+```sh
+git submodule update --init --recursive
+./gradlew :sample:assembleDebug :sample:assembleRelease
+./gradlew :sample:testDebugUnitTest :updater:testDebugUnitTest :sample:lintDebug
+node sample/src/test/js/find-map.test.js
+node --test tools/update-strategy.test.js
+```
+
+- `:sample` 是当前应用。调试包在 `sample/build/outputs/apk/debug/sample-debug.apk`，包名带 `.debug`，可与正式版共存。正式版包名为 `com.xiaoming.gzmetro`。发布前请用原证书[在命令行签名](#发布-apk)。
+- `:library2` 提供大图浏览器。缩放时预加载目标区域，在内存中复用附近的图块。大图刚打开时，部分细节需要等后台解码完成。
+- `:updater` 来自独立子模块 [RC Updater Android](https://github.com/CandyTek/github-rc-updater-android)，随包提供 Apache 2.0 许可和 NOTICE。[html2canvas](../sample/src/main/assets/vendor/html2canvas-LICENSE.txt) 用于合成网页地图。[PNGJ](../sample/src/androidTest/assets/vendor/pngj-NOTICE.txt) 仅用于生成测试图片。
+- 自动提取与手动浏览仅使用 HTTP(S)，不开放本地文件访问或 JavaScript 原生接口。跨域重定向不携带原站 Cookie。
+
 ## 发布 APK
 
 正式版使用 `com.xiaoming.gzmetro` 和原应用的签名证书。每次发布递增 `versionCode`，让标签与 `versionName` 一致。1.7 的版本号为 `7`，对应标签 `1.7`。调试包使用不同包名，仅用于测试。
@@ -106,7 +123,7 @@
 
 [签名脚本](../tools/sign-release.ps1) 默认使用 Android SDK Build Tools 35.0.0，先对齐再签名，校验签名、对齐和上一版证书后输出 `build/dist/v1.7/sample-release.apk`。其他版本使用对应版本号的目录。上传 GitHub Release 前核对应用 ID、版本和文件名。不要将密钥库或密码提交到仓库。
 
-RC Updater 采用 `lite` 单版本和 `universal` 架构，按发布资源的文件名、大小和 SHA-256 选包。若启用备用清单，需在最新正式版附件中额外提供符合 [RC Updater 说明](../github-rc-updater-android/README_zh.md) 的 `updates.json`。它与地图规则是两个不同的文件。
+RC Updater 采用 `lite` 单版本和 `universal` 架构，按发布资源的文件名、大小和 SHA-256 选包。若启用备用清单，需在最新正式版附件中额外提供符合 [RC Updater 说明](https://github.com/CandyTek/github-rc-updater-android/blob/main/README_zh.md) 的 `updates.json`。它与地图规则是两个不同的文件。
 
 ## 复现设备验证
 
