@@ -1,8 +1,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="36dp" android:height="36dp" android:viewportWidth="36" android:viewportHeight="36">
-    <path android:fillColor="@color/teal" android:pathData="M11,0 H25 Q36,0 36,11 V25 Q36,36 25,36 H11 Q0,36 0,25 V11 Q0,0 11,0" />
-    <path android:strokeColor="#FFFFFF" android:strokeWidth="2.3" android:strokeLineCap="round"
-        android:pathData="M9,29 L14,23 M27,29 L22,23 M12,28 H24" />
-    <path android:fillColor="#FFFFFF" android:pathData="M8,12 Q8,6 18,6 Q28,6 28,12 V21 Q28,25 24,25 H12 Q8,25 8,21 Z" />
-    <path android:fillColor="@color/teal" android:pathData="M11,12 Q11,11 12,11 H24 Q25,11 25,12 V16 Q25,17 24,17 H12 Q11,17 11,16 Z M13.8,21 A1.5,1.5 0,1 1,10.8 21 A1.5,1.5 0,1 1,13.8 21 M25.2,21 A1.5,1.5 0,1 1,22.2 21 A1.5,1.5 0,1 1,25.2 21" />
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="72" android:viewportHeight="72">
+    <path android:fillColor="@color/ic_launcher_background"
+        android:pathData="M12,0 H60 A12,12 0,0 1,72 12 V60 A12,12 0,0 1,60 72 H12 A12,12 0,0 1,0 60 V12 A12,12 0,0 1,12 0 Z" />
+    <path android:pathData="@macro/metro_cross_line" android:strokeColor="@color/metro_yellow" android:strokeWidth="6" />
+    <path android:pathData="@macro/metro_main_line" android:strokeColor="#FFFFFF" android:strokeWidth="5.6" />
+    <path android:pathData="@macro/metro_stops" android:fillColor="#FFFFFF" />
+    <path android:pathData="@macro/metro_interchange" android:fillColor="@color/metro_hub" />
 </vector>

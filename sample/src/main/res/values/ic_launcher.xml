@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#025D2C</color>
+    <color name="metro_yellow">#FFCC00</color>
+    <color name="metro_hub">#333233</color>
+
+    <!-- Shared 72-unit artwork. The yellow line bleeds past both mask edges. -->
+    <macro name="metro_cross_line">M-32,33 H21 Q25,33 28,36 L36.5,44 Q39.5,47 44,47 H104</macro>
+    <macro name="metro_main_line">M12,61 L43.5,38 Q45.5,36.5 45.5,34 V27 Q45.5,24.5 47.5,22.5 L61.3,11.4</macro>
+    <macro name="metro_stops">
+        M10.5,28.2 a4.8,4.8 0,1 0,0 9.6 a4.8,4.8 0,1 0,0 -9.6 Z
+        M62,42.2 a4.8,4.8 0,1 0,0 9.6 a4.8,4.8 0,1 0,0 -9.6 Z
+        M12,56.2 a4.8,4.8 0,1 0,0 9.6 a4.8,4.8 0,1 0,0 -9.6 Z
+        M47.5,17.7 a4.8,4.8 0,1 0,0 9.6 a4.8,4.8 0,1 0,0 -9.6 Z
+        M61.3,6.6 a4.8,4.8 0,1 0,0 9.6 a4.8,4.8 0,1 0,0 -9.6 Z
+        M36.5,37.8 a6.2,6.2 0,1 0,0 12.4 a6.2,6.2 0,1 0,0 -12.4 Z
+    </macro>
+    <macro name="metro_interchange">M36.5,40.5 a3.5,3.5 0,1 0,0 7 a3.5,3.5 0,1 0,0 -7 Z</macro>
+</resources>

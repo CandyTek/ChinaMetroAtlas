@@ -1,0 +1,27 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/ic_launcher_background" />
+    <!-- Keep all stations in the 66dp safe circle on the 108dp adaptive layer. -->
+    <foreground>
+        <vector android:width="108dp" android:height="108dp"
+            android:viewportWidth="132" android:viewportHeight="132">
+            <group android:translateX="30" android:translateY="30">
+                <path android:pathData="@macro/metro_cross_line" android:strokeColor="@color/metro_yellow" android:strokeWidth="6" />
+                <path android:pathData="@macro/metro_main_line" android:strokeColor="#FFFFFF" android:strokeWidth="5.6" />
+                <path android:pathData="@macro/metro_stops" android:fillColor="#FFFFFF" />
+                <path android:pathData="@macro/metro_interchange" android:fillColor="@color/metro_hub" />
+            </group>
+        </vector>
+    </foreground>
+    <monochrome>
+        <vector android:width="108dp" android:height="108dp"
+            android:viewportWidth="132" android:viewportHeight="132">
+            <group android:translateX="30" android:translateY="30">
+                <clip-path android:fillType="evenOdd"
+                    android:pathData="M-30,-30 H102 V102 H-30 Z M36.5,40.5 a3.5,3.5 0,1 0,0 7 a3.5,3.5 0,1 0,0 -7 Z" />
+                <path android:pathData="@macro/metro_cross_line" android:strokeColor="#FFFFFF" android:strokeWidth="5" />
+                <path android:pathData="@macro/metro_main_line" android:strokeColor="#FFFFFF" android:strokeWidth="5" />
+                <path android:pathData="@macro/metro_stops" android:fillColor="#FFFFFF" />
+            </group>
+        </vector>
+    </monochrome>
+</adaptive-icon>
