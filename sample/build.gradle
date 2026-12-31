@@ -3,6 +3,10 @@ apply plugin: 'com.android.application'
 android {
     namespace 'cc.shinichi.bigimageviewpager'
     compileSdk 35
+    androidResources {
+        // The legacy feed is only served to 1.6 clients from GitHub.
+        ignoreAssetsPatterns.add('map-strategies.json')
+    }
     defaultConfig {
         applicationId "com.xiaoming.gzmetro"
         minSdkVersion 21

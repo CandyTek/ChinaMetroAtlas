@@ -56,6 +56,14 @@ final class StrategySync {
         this.prefs = prefs;
         this.source = source;
         cache = new AtomicFile(file);
+        // A successful v1 check says nothing about this feed. Keep the user's
+        // update preference but allow the first v2 sync to happen immediately.
+        if (!CityCatalog.FILE.equals(prefs.getString("feed", null))) {
+            if (CityCatalog.FILE.equals(file.getName())) {
+                new AtomicFile(new File(file.getParentFile(), "map-strategies.json")).delete();
+            }
+            prefs.edit().putString("feed", CityCatalog.FILE).remove("success").remove("attempt").apply();
+        }
         try (InputStream input = app.getAssets().open(CityCatalog.FILE)) {
             current = CityCatalog.parse(CityCatalog.read(input));
         } catch (IOException | JSONException e) {

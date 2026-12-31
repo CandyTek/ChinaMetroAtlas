@@ -7,22 +7,29 @@ on:
         type: choice
         required: true
         options:
-          - 广州 (guangzhou)
-          - 深圳 (shenzhen)
           - 北京 (beijing)
+          - 上海 (shanghai)
+          - 广州 (guangzhou)
           - 成都 (chengdu)
+          - 深圳 (shenzhen)
           - 重庆 (chongqing)
           - 武汉 (wuhan)
+          - 南京 (nanjing)
           - 杭州 (hangzhou)
           - 西安 (xian)
-          - 郑州 (zhengzhou)
-          - 天津 (tianjin)
           - 宁波 (ningbo)
-          - 合肥 (hefei)
-          - 上海 (shanghai)
-          - 南京 (nanjing)
+          - 天津 (tianjin)
+          - 郑州 (zhengzhou)
+          - 青岛 (qingdao)
           - 苏州 (suzhou)
+          - 合肥 (hefei)
           - 长沙 (changsha)
+          - 香港 (hongkong)
+          - 大连 (dalian)
+          - 济南 (jinan)
+          - 沈阳 (shenyang)
+          - 福州 (fuzhou)
+          - 长春 (changchun)
           - 其他或新增城市（JSON 需包含 id）
       mode:
         description: 地图获取方式
@@ -36,7 +43,11 @@ on:
           - 最新文章 (article)
           - 渲染地图 (render)
           - 图片直链 (direct)
+          - PDF 转 WebP (pdf)
           - 官网手动保存 (manual)
+      mileage_km:
+        description: 地铁里程，单位公里（正整数，留空沿用原值）
+        type: string
       source_url:
         description: 新的官网页面或原图地址（留空沿用原地址）
         type: string
@@ -78,11 +89,12 @@ jobs:
           CITY: ${{ inputs.city }}
           MODE: ${{ inputs.mode }}
           SOURCE_URL: ${{ inputs.source_url }}
+          MILEAGE_KM: ${{ inputs.mileage_km }}
           SELECTOR: ${{ inputs.selector }}
           PATCH_JSON: ${{ inputs.patch }}
         run: |
           node tools/update-strategy.js
-          git diff -- sample/src/main/assets/map-strategies.json
+          git diff -- sample/src/main/assets/map-strategies-v2.json
       - name: 使用应用的解析器校验完整规则
         run: |
           sed -i 's|mirrors.cloud.tencent.com/gradle|services.gradle.org/distributions|' gradle/wrapper/gradle-wrapper.properties
@@ -94,6 +106,6 @@ jobs:
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add -- sample/src/main/assets/map-strategies.json
+          git add -- sample/src/main/assets/map-strategies-v2.json
           git commit -m "Update metro map strategies"
           git push origin HEAD:main

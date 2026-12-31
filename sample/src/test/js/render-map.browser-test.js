@@ -33,10 +33,10 @@ const vendor = fs.readFileSync(path.join(assets, 'vendor/html2canvas-1.4.1.min.j
         if (result.exceptionDetails) throw Error(JSON.stringify(result.exceptionDetails));
         return result.result.value;
     }
-    async function render(mode, selector, budget = 12000000) {
-        const script = mode === 'export' ? exporter : renderer;
-        await evaluate(script.replace('__RENDERER__', JSON.stringify(mode))
-            .replace('__SELECTOR__', JSON.stringify(selector)).replace('__PIXEL_BUDGET__', String(budget)));
+    async function render(mode, selector, budget = 12000000, extra = {}) {
+        await evaluate(mode === 'export' ? exporter.replace('__SELECTOR__', () => JSON.stringify(selector)) :
+            renderer.replace('__PIXEL_BUDGET__', String(budget))
+                .replace('__CONFIG__', () => JSON.stringify({renderer:mode, selector, ...extra})));
         for (let i = 0; i < 200; i++) {
             const state = await evaluate('({status:__metroRender.status,error:__metroRender.error})');
             assert.notEqual(state.status, 'error', state.error);
@@ -77,6 +77,87 @@ const vendor = fs.readFileSync(path.join(assets, 'vendor/html2canvas-1.4.1.min.j
         assert(svgCheck.preserved, 'SVG export must preserve the live document');
         assert(svgCheck.different < 80, `SVG badge coordinates changed: ${svgCheck.different} mismatched pixels`);
         console.log('PASS SVG line badge matches browser rasterization and preserves live DOM');
+
+        // Use generated pixels as the external asset. The live document must keep its own URLs.
+        await evaluate(`document.body.innerHTML='<svg id="zoomable" width="440" height="320" xmlns="http://www.w3.org/2000/svg"><rect width="440" height="320" fill="white"/><image href="https://example.invalid/legend.png" x="10" y="10" width="40" height="40"/><image href="https://example.invalid/legend.png" x="380" y="270" width="40" height="40"/></svg>';
+            window.savedFetch=window.fetch; window.requests=0;
+            window.fetch=function() {
+                requests++;
+                var canvas=document.createElement('canvas');canvas.width=canvas.height=40;
+                var ctx=canvas.getContext('2d');ctx.fillStyle='blue';ctx.fillRect(0,0,40,40);
+                return new Promise(resolve=>canvas.toBlob(blob=>resolve(new Response(blob))));
+            };true`);
+        await render('svg', 'svg#zoomable', 480 * 360);
+        const legend = await evaluate(`(async function(){
+            window.fetch=savedFetch;
+            var img=new Image();img.src='data:image/png;base64,'+__metroRender.data;await img.decode();
+            var c=document.createElement('canvas'); c.width=img.width;c.height=img.height;
+            var x=c.getContext('2d');x.drawImage(img,0,0);
+            return {first:Array.from(x.getImageData(50,50,1,1).data),last:Array.from(x.getImageData(420,310,1,1).data),
+                requests,original:document.querySelector('#zoomable image').getAttribute('href')};
+        }())`);
+        assert.deepEqual(legend, {first:[0,0,255,255],last:[0,0,255,255],requests:1,
+            original:'https://example.invalid/legend.png'});
+        console.log('PASS Dalian SVG includes both external symbols, fetching the image once');
+
+        await evaluate(`document.body.innerHTML='<canvas class="network"></canvas>';
+            window.surface=document.querySelector('.network');
+            window.drawing=surface.getContext('2d');
+            window.redrawTrip=function(){
+                surface.width=300;surface.height=250;
+                drawing.fillStyle='white';drawing.fillRect(0,0,300,250);
+                drawing.translate(50,20);
+                drawing.strokeStyle='red';drawing.lineWidth=10;drawing.beginPath();
+                drawing.moveTo(-350,-220);drawing.lineTo(620,610);drawing.stroke();
+                drawing.font='20px sans-serif';drawing.fillStyle='blue';drawing.textAlign='center';
+                drawing.fillText('起点站',-350,-220);drawing.fillText('终点站',620,610);
+            };
+            window.addEventListener('resize',redrawTrip);redrawTrip();
+            window.savedFill=drawing.fillRect;window.savedText=drawing.fillText;true`);
+        await render('canvas', '.network', 2200000);
+        const fitted = await evaluate(`(async function(){
+            window.removeEventListener('resize',redrawTrip);
+            var img=new Image();img.src='data:image/png;base64,'+__metroRender.data;await img.decode();
+            var c=document.createElement('canvas'); c.width=img.width;c.height=img.height;
+            var x=c.getContext('2d');x.drawImage(img,0,0);
+            var pixels=x.getImageData(0,0,c.width,c.height).data, corners=[0,0], red=0;
+            for(var i=0;i<pixels.length;i+=4){
+                if(pixels[i]>200&&pixels[i+1]<60&&pixels[i+2]<60)red++;
+                if(pixels[i]<60&&pixels[i+2]>200)corners[+(i>pixels.length/2)]++;
+            }
+            return {corners,red,width:c.width,height:c.height,
+                restored:surface.width===300&&surface.height===250&&savedFill===drawing.fillRect&&savedText===drawing.fillText};
+        }())`);
+        assert(fitted.restored && fitted.width * fitted.height <= 2200000);
+        assert(fitted.red > 1000 && fitted.corners.every(n => n > 50), 'Both label groups and the connecting line must be visible');
+        console.log('PASS Shenyang canvas redraw includes terminals outside the viewport and restores the live page');
+
+        await evaluate(`(function(){
+            var bg=document.createElement('canvas');bg.width=560;bg.height=350;
+            var x=bg.getContext('2d');x.fillStyle='white';x.fillRect(0,0,560,350);
+            x.fillStyle='red';x.fillRect(30,150,500,10);
+            document.body.innerHTML='<style>.mid-2{width:560px;height:350px;background-size:100% 100%;background-image:url('+bg.toDataURL()+')} .label-text{color:blue;position:absolute;font:20px/24px sans-serif}</style><div style="display:none"><div class="mid-2"><span class="label-text" style="left:-10px;top:20px">一<br>二</span><span class="label-text" style="left:520px;top:338px;white-space:nowrap">飞机场站</span></div></div>';
+            document.head.appendChild(document.body.querySelector('style'));
+        }())`);
+        await render('labels', '.mid-2', 1100000, {labels:'.label-text'});
+        const labels = await evaluate(`(async function(){
+            var img=new Image();img.src='data:image/png;base64,'+__metroRender.data;await img.decode();
+            var c=document.createElement('canvas'); c.width=img.width;c.height=img.height;
+            var x=c.getContext('2d');x.drawImage(img,0,0);
+            var pixels=x.getImageData(0,0,c.width,c.height).data, red=0, stations=[0,0,0];
+            for(var i=0;i<pixels.length;i+=4){
+                if(pixels[i]>200&&pixels[i+1]<60&&pixels[i+2]<60)red++;
+                if(pixels[i]<80&&pixels[i+2]>180) {
+                    var y=(i/4/c.width)/c.height;
+                    if(y<.13)stations[0]++;else if(y<.24)stations[1]++;else if(y>.88)stations[2]++;
+                }
+            }
+            return {red,stations,pixels:c.width*c.height,preserved:document.querySelectorAll('.mid-2').length===1&&
+                document.querySelector('.mid-2').offsetWidth===0};
+        }())`);
+        assert(labels.preserved && labels.pixels <= 1100000);
+        assert(labels.red > 5000 && labels.stations.every(n => n > 20), JSON.stringify(labels));
+        console.log('PASS Fuzhou hidden desktop layout preserves the background, multiline and overflowing labels');
 
         await evaluate(`document.body.innerHTML='<div id="station-ele" style="position:absolute;left:0;top:0;width:320px;height:450px"><i style="position:absolute;width:10px;height:10px;background:blue;border-radius:50%"></i><i style="position:absolute;width:10px;height:10px;background:blue;border-radius:50%"></i><div class="line-num" style="position:absolute;left:800px;top:200px;font:12px/16px sans-serif;background:#00ff00">N号线</div></div>';
             window.m={scale:1.3,left:-640,top:-1000,line_width:6,stations:[{},{}],data:[{color:'red',stations:[{position:['-300','-150']},{position:['800','-150']},{position:['800','1400']}]}],

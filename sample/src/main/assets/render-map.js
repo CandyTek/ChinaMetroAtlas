@@ -1,5 +1,6 @@
 /* Rasterize the map in JavaScript without changing the page viewport. */
-(function (selector, pixelBudget, renderer) {
+(function (config, pixelBudget) {
+    var selector = config.selector, renderer = config.renderer;
     var previous = window.__metroRender;
     if (previous && previous.dispose) previous.dispose();
     var state = window.__metroRender = {status: 'pending', data: ''};
@@ -114,6 +115,40 @@
             finish(canvas);
         });
     }
+    // When rasterizing an SVG as an image, Chromium omits external <image> resources.
+    // Load the official background/legend through normal browser CORS first.
+    function embedImages(svg) {
+        var xlink = 'http://www.w3.org/1999/xlink', requests = [], byUrl = Object.create(null), bytes = 0;
+        function load(url) {
+            if (byUrl[url]) return byUrl[url];
+            byUrl[url] = fetch(url, {credentials: 'omit', cache: 'no-store'}).then(function (response) {
+                if (!response.ok) throw Error('Missing SVG image');
+                return response.blob();
+            }).then(function (blob) {
+                if (!/^image\/(png|jpeg|webp|gif)$/i.test(blob.type) || blob.size > 8388608) throw Error('Bad SVG image');
+                return new Promise(function (resolve, reject) {
+                    var reader = new FileReader();
+                    reader.onload = function () { resolve(reader.result); };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(blob);
+                });
+            });
+            return byUrl[url];
+        }
+        Array.prototype.forEach.call(svg.querySelectorAll('image'), function (node) {
+            var url = node.getAttribute('href') || node.getAttributeNS(xlink, 'href');
+            if (!url || /^data:image\//i.test(url)) return;
+            var link = document.createElement('a'); link.href = url;
+            if (!/^https?:$/.test(link.protocol)) throw Error('Unsupported image URL');
+            requests.push(load(link.href).then(function (data) {
+                bytes += data.length;
+                if (bytes > 12 * 1024 * 1024) throw Error('Oversized SVG images');
+                node.setAttributeNS(xlink, 'xlink:href', data);
+                node.setAttribute('href', data);
+            }));
+        });
+        return Promise.all(requests);
+    }
     function svgMap(source) {
         var bounds = source.getBBox(), width = bounds.width + 40, height = bounds.height + 40;
         var output = size(width, height), clone = source.cloneNode(true);
@@ -146,6 +181,10 @@
         clone.setAttribute('viewBox', [bounds.x - 20, bounds.y - 20, width, height].join(' '));
         clone.style.width = output.width + 'px'; clone.style.height = output.height + 'px';
         clone.style.maxWidth = 'none'; clone.style.maxHeight = 'none';
+        return embedImages(clone).then(function () { return rasterizeSvg(clone, output); });
+    }
+    function rasterizeSvg(clone, output) {
+        if (window.__metroRender !== state) return;
         objectUrl = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(clone)], {type: 'image/svg+xml;charset=utf-8'}));
         return new Promise(function (resolve, reject) {
             var image = new Image();
@@ -160,11 +199,112 @@
             image.src = objectUrl;
         });
     }
+    // A responsive page may hide the desktop diagram and crop the mobile copy in
+    // a pinch-zoom container. Lay out an independent copy, including multiline labels.
+    function labelMap(source) {
+        var style = getComputedStyle(source), background = style.backgroundImage.match(/^url\(["']?(.*?)["']?\)$/);
+        if (!background || !window.html2canvas) throw Error('Missing line map background');
+        var clone = source.cloneNode(true);
+        container = document.createElement('div');
+        container.style.cssText = 'position:absolute;left:0;top:0;z-index:-2147483647;pointer-events:none;background:white';
+        clone.style.cssText = 'position:relative;display:block;margin:0;overflow:visible;transform:none;max-width:none';
+        container.appendChild(clone);
+        document.body.appendChild(container);
+        var width = clone.offsetWidth, height = clone.offsetHeight;
+        if (!width || !height) throw Error('Empty label map');
+        var labels = clone.querySelectorAll(config.labels);
+        var origin = clone.getBoundingClientRect(), left = 0, top = 0, right = width, bottom = height;
+        var visible = 0;
+        for (var i = 0; i < labels.length; i++) {
+            var r = labels[i].getBoundingClientRect();
+            if (!r.width || !r.height || !labels[i].textContent.trim()) continue;
+            visible++;
+            left = Math.min(left, r.left - origin.left); top = Math.min(top, r.top - origin.top);
+            right = Math.max(right, r.right - origin.left); bottom = Math.max(bottom, r.bottom - origin.top);
+        }
+        if (!visible) throw Error('Missing station names');
+        var w = Math.ceil(right - left) + 8, h = Math.ceil(bottom - top) + 8, output = size(w, h);
+        container.style.width = w + 'px'; container.style.height = h + 'px';
+        clone.style.left = (4 - left) + 'px'; clone.style.top = (4 - top) + 'px';
+        return new Promise(function (resolve, reject) {
+            var image = new Image();
+            image.onload = resolve;
+            image.onerror = function () { reject(Error('Line map unavailable')); };
+            image.src = background[1];
+        }).then(function () {
+            return html2canvas(container, {backgroundColor: '#fff', scale: output.width / w,
+                width: w, height: h, logging: false, useCORS: true, removeContainer: true,
+                // Keep the stylesheets and the map, not the second mobile layout or site chrome.
+                ignoreElements: function (node) {
+                    return node !== document.documentElement && node !== document.body &&
+                        !document.head.contains(node) && !container.contains(node);
+                }});
+        }).then(finish);
+    }
+    // The journey planner redraws the entire network on resize, even beyond its
+    // clipping rectangle. Measure that drawing, then replay it on a fitted canvas.
+    function canvasMap(source) {
+        var ctx = source.getContext('2d');
+        if (!ctx || !ctx.getTransform) throw Error('Canvas unavailable');
+        var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity, names = 0;
+        function include(x, y) {
+            var m = ctx.getTransform(), px = m.a * x + m.c * y + m.e, py = m.b * x + m.d * y + m.f;
+            minX = Math.min(minX, px); minY = Math.min(minY, py);
+            maxX = Math.max(maxX, px); maxY = Math.max(maxY, py);
+        }
+        function resize() { window.dispatchEvent(new Event('resize')); }
+        var methods = ['moveTo', 'lineTo', 'fillText', 'drawImage'], old = {};
+        try {
+            methods.forEach(function (key) {
+                old[key] = ctx[key];
+                ctx[key] = function (a, b, c, d, e) {
+                    if (key === 'fillText') {
+                        var width = ctx.measureText(a).width;
+                        var x = b - (ctx.textAlign === 'center' ? width / 2 : /right|end/.test(ctx.textAlign) ? width : 0);
+                        include(x, c); include(x + width, c); names++;
+                    } else if (key === 'drawImage') {
+                        if (arguments.length === 9) { b = arguments[5]; c = arguments[6]; d = arguments[7]; e = arguments[8]; }
+                        include(b, c); include(b + (d || a.width), c + (e || a.height));
+                    } else include(a, b);
+                    return old[key].apply(ctx, arguments);
+                };
+            });
+            resize();
+        } finally {
+            methods.forEach(function (key) { ctx[key] = old[key]; });
+        }
+        if (!names) throw Error('No station names drawn');
+        var margin = Math.max(24, Math.max(maxX - minX, maxY - minY) * .015);
+        var w = maxX - minX + margin * 2, h = maxY - minY + margin * 2;
+        var output = size(w, h), sx = output.width / w, sy = output.height / h;
+        var fill = ctx.fillRect, fitted = false;
+        try {
+            ctx.fillRect = function (x, y, width, height) {
+                if (!fitted && !x && !y && width === source.width && height === source.height) {
+                    var color = ctx.fillStyle;
+                    source.width = output.width; source.height = output.height;
+                    ctx.fillStyle = color;
+                    fill.call(ctx, 0, 0, output.width, output.height);
+                    ctx.setTransform(sx, 0, 0, sy, (margin - minX) * sx, (margin - minY) * sy);
+                    fitted = true;
+                } else fill.apply(ctx, arguments);
+            };
+            resize();
+            if (!fitted) throw Error('Canvas did not redraw');
+            finish(source);
+        } finally {
+            ctx.fillRect = fill;
+            resize();
+        }
+    }
     function start() {
         if (window.__metroRender !== state) return;
         var source = document.querySelector(selector);
         if (!source) throw Error('Map element not found');
-        return renderer === 'routes' ? zhengzhou(source) : svgMap(source);
+        if (renderer === 'routes') return zhengzhou(source);
+        if (renderer === 'labels') return labelMap(source);
+        if (renderer === 'canvas') return canvasMap(source);
+        return svgMap(source);
     }
     // Flush layout before waiting: some WebViews leave fonts.ready pending until
     // the newly inserted map has been measured, even with status === 'loaded'.
@@ -174,4 +314,4 @@
         Promise.resolve(document.fonts && document.fonts.status !== 'loaded' ? document.fonts.ready : null).then(start).catch(fail);
     } catch (error) { fail(error); }
     return true;
-}(__SELECTOR__, __PIXEL_BUDGET__, __RENDERER__));
+}(__CONFIG__, __PIXEL_BUDGET__));

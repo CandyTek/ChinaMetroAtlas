@@ -54,11 +54,20 @@ final class MapStorage {
 
     /** Stream to disk, validate with the viewer's decoder, then atomically replace the old map. */
     static void download(Context context, City city, String url, String referer, String userAgent, String cookie,
-                         Cancellation cancelled, ProgressListener progress) throws IOException {
+                         Cancellation cancelled, ProgressListener progress, Runnable onRendering) throws IOException {
         File temporary = File.createTempFile("map-download-", ".part", context.getFilesDir());
         try {
-            downloadTo(temporary, url, referer, userAgent, cookie, cancelled, progress);
-            commit(context, city, temporary, cancelled);
+            boolean pdf = city.mode == City.Mode.PDF && city.sourceUrl.equals(url);
+            downloadTo(temporary, url, referer, userAgent, cookie, cancelled, progress, pdf);
+            if (pdf) {
+                checkCancelled(cancelled);
+                onRendering.run();
+                Bitmap image = PdfMap.render(context, temporary);
+                try { saveBitmap(context, city, image, cancelled); }
+                finally { image.recycle(); }
+            } else {
+                commit(context, city, temporary, cancelled);
+            }
         } finally {
             temporary.delete();
         }
@@ -69,7 +78,9 @@ final class MapStorage {
         try {
             checkCancelled(cancelled);
             try (FileOutputStream output = new FileOutputStream(temporary)) {
-                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) throw new IOException("Cannot encode map");
+                boolean encoded = city.mode == City.Mode.PDF ? PdfMap.encode(bitmap, output)
+                        : bitmap.compress(Bitmap.CompressFormat.PNG, 100, output);
+                if (!encoded) throw new IOException("Cannot encode map");
                 output.getFD().sync();
             }
             commit(context, city, temporary, cancelled);
@@ -106,11 +117,13 @@ final class MapStorage {
     }
 
     private static void downloadTo(File file, String initialUrl, String referer, String userAgent, String cookie,
-                                   Cancellation cancelled, ProgressListener progress) throws IOException {
+                                   Cancellation cancelled, ProgressListener progress, boolean httpsOnly) throws IOException {
         String url = initialUrl;
         for (int redirects = 0; redirects < 6; redirects++) {
             checkCancelled(cancelled);
-            if (!MapUrlPolicy.isAllowed(url)) throw new IOException("Untrusted map URL");
+            if (!MapUrlPolicy.isAllowed(url) || (httpsOnly && !url.startsWith("https://"))) {
+                throw new IOException("Untrusted map URL");
+            }
             HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
             try {
                 connection.setInstanceFollowRedirects(false);

@@ -6,10 +6,8 @@ import android.app.Dialog;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.PointF;
-import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -234,7 +232,7 @@ public class MainActivity2 extends Activity {
 
     private void chooseCity() {
         ScrollView scroll = new ScrollView(this);
-        scroll.setPadding(dp(16), 0, dp(16), dp(16));
+        scroll.setPadding(dp(16), dp(10), dp(16), dp(16));
         scroll.setBackgroundResource(R.drawable.city_sheet);
         getLayoutInflater().inflate(R.layout.cities, scroll);
         fillCities(scroll);
@@ -250,56 +248,14 @@ public class MainActivity2 extends Activity {
     }
 
     private void fillCities(View root) {
-        LinearLayout grid = root.findViewById(R.id.grid);
-        grid.removeAllViews();
-        Configuration config = getResources().getConfiguration();
-        int columns = config.fontScale > 1.6f ? 2 : config.screenWidthDp < 356 || config.fontScale > 1.25f ? 3 : 4;
-        LinearLayout row = null;
-        int i = 0;
-        boolean anySaved = false;
-        for (City option : App.strategies(this).catalog().cities) {
-            if (i % columns == 0) {
-                row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.HORIZONTAL);
-                row.setWeightSum(columns);
-                grid.addView(row, new LinearLayout.LayoutParams(-1, -2));
-            }
-            boolean selected = city.id.equals(option.id);
-            boolean saved = MapStorage.mapFile(this, option).length() > 0;
-            anySaved |= saved;
-            Button button = new Button(this);
-            button.setText(option.label);
-            button.setContentDescription(option.label + (saved ? "，" + getString(R.string.available) : ""));
-            button.setTextSize(16);
-            button.setTextColor(getResources().getColor(selected ? R.color.teal : R.color.ink));
-            button.setTypeface(null, selected ? Typeface.BOLD : Typeface.NORMAL);
-            button.setBackgroundResource(R.drawable.city);
-            button.setPadding(dp(3), dp(6), dp(3), dp(6));
-            button.setMinHeight(dp(52));
-            button.setSelected(selected);
-            button.setOnClickListener(view -> {
-                if (chooser != null) chooser.dismiss();
-                getPreferences(MODE_PRIVATE).edit().putString("city", option.id).apply();
-                restoredState = null;
-                justSaved = false;
-                loadCityMap();
-                ((ScrollView) findViewById(R.id.empty)).smoothScrollTo(0, 0);
-            });
-            FrameLayout cell = new FrameLayout(this);
-            cell.addView(button, new FrameLayout.LayoutParams(-1, -2));
-            if (saved) {
-                View dot = new View(this);
-                dot.setBackgroundResource(R.drawable.saved);
-                FrameLayout.LayoutParams mark = new FrameLayout.LayoutParams(dp(7), dp(7), Gravity.TOP | Gravity.END);
-                mark.setMargins(dp(7), dp(7), dp(7), 0);
-                cell.addView(dot, mark);
-            }
-            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1f);
-            params.setMargins(dp(4), dp(4), dp(4), dp(4));
-            row.addView(cell, params);
-            i++;
-        }
-        root.findViewById(R.id.legend).setVisibility(anySaved ? View.VISIBLE : View.GONE);
+        new CityGrid(root).fill(App.strategies(this).catalog().cities, city, option -> {
+            if (chooser != null) chooser.dismiss();
+            getPreferences(MODE_PRIVATE).edit().putString("city", option.id).apply();
+            restoredState = null;
+            justSaved = false;
+            loadCityMap();
+            ((ScrollView) findViewById(R.id.empty)).smoothScrollTo(0, 0);
+        });
     }
 
     @SuppressWarnings("deprecation")

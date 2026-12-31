@@ -31,11 +31,8 @@ final class MapCapture {
         // Let the live map finish its initial layout before cloning it for rendering.
         view.postDelayed(() -> {
             if (cancelled.isCancelled()) return;
-            if ("svg".equals(renderer) || "routes".equals(renderer) || "export".equals(renderer)) {
-                String javascript = renderScript.replace("__RENDERER__", JSONObject.quote(renderer))
-                        .replace("__PIXEL_BUDGET__", Long.toString(pixelBudget(view.getContext())))
-                        .replace("__SELECTOR__", JSONObject.quote(selector));
-                view.evaluateJavascript(javascript, ignored -> pollRender(view, 0, executor, cancelled, callback));
+            if (renderScript != null) {
+                view.evaluateJavascript(renderScript, ignored -> pollRender(view, 0, executor, cancelled, callback));
                 return;
             }
             view.evaluateJavascript(script.replace("__INCLUDE_PARENT__", Boolean.toString("parent".equals(renderer)))

@@ -3,7 +3,7 @@
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:orientation="vertical">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:gravity="center_vertical" android:paddingTop="20dp" android:paddingBottom="10dp">
+        android:gravity="center_vertical" android:paddingTop="10dp" android:paddingBottom="6dp">
         <TextView android:id="@+id/cities_title" style="@style/Title" android:text="@string/choose_city"
             android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
             android:textSize="18sp" />

@@ -95,6 +95,31 @@ public final class StrategySyncTest {
         assertFalse(cache.exists());
     }
 
+    @Test public void migratingTheFeedPreservesPreferencesAndClearsOnlyOldChecksAndCache() throws Exception {
+        File directory = new File(app.getCacheDir(), cache.getName() + "-migration");
+        assertTrue(directory.mkdir());
+        File old = new File(directory, "map-strategies.json");
+        File current = new File(directory, CityCatalog.FILE);
+        assertTrue(old.createNewFile());
+        try {
+            prefs.edit().putBoolean("auto", false).putLong("success", System.currentTimeMillis())
+                    .putLong("attempt", System.currentTimeMillis()).commit();
+            StrategySync migrated = new StrategySync(app, prefs, current,
+                    () -> data.toString().getBytes(StandardCharsets.UTF_8));
+            assertFalse(migrated.enabled());
+            assertFalse(old.exists());
+            assertEquals(0, migrated.lastSuccess());
+            assertFalse(prefs.contains("attempt"));
+            prefs.edit().putBoolean("auto", true).commit();
+            assertEquals(StrategySync.Result.CURRENT, check(migrated, false));
+            assertEquals(StrategySync.Result.SKIPPED, check(create(), false));
+        } finally {
+            current.delete();
+            old.delete();
+            directory.delete();
+        }
+    }
+
     @Test public void manualWorksEvenWhenDisabledAndConcurrentChecksShareARequest() throws Exception {
         prefs.edit().putBoolean("auto", false).commit();
         StrategySync sync = create();
@@ -117,15 +142,16 @@ public final class StrategySyncTest {
         JSONArray cities = data.getJSONArray("cities");
         for (int i = 0; i < cities.length(); i++) {
             if (cities.getJSONObject(i).getString("id").equals("guangzhou")) {
-                cities.put(i, new JSONObject().put("id", "guangzhou").put("label", "广州")
+                cities.put(i, new JSONObject().put("id", "guangzhou").put("label", "广州").put("mileageKm", 780)
                         .put("mode", "direct").put("sourceUrl", "https://example.org/updated.png"));
             }
         }
-        cities.put(new JSONObject().put("id", "newcity").put("label", "新城")
+        cities.put(new JSONObject().put("id", "newcity").put("label", "新城").put("mileageKm", 1200)
                 .put("mode", "manual").put("sourceUrl", "https://example.org/"));
         assertEquals(StrategySync.Result.UPDATED, check(sync, true));
         CityCatalog restored = create().catalog();
         assertEquals(count + 1, restored.cities.size());
+        assertEquals("newcity", restored.cities.get(0).id);
         assertEquals(City.Mode.MANUAL, restored.get("newcity").mode);
         assertEquals(City.Mode.DIRECT, restored.get("guangzhou").mode);
         assertEquals(previous.mapFileName(), restored.get("guangzhou").mapFileName());

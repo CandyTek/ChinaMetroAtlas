@@ -31,7 +31,7 @@
         if (window.__metroRender === state) delete window.__metroRender;
     };
     var button = document.querySelector(selector);
-    if (!button || button.disabled || button.tagName !== 'BUTTON'
+    if (!button || button.disabled || (button.tagName !== 'BUTTON' && button.getAttribute('role') !== 'button')
             || !/下载|导出|download/i.test([button.title, button.getAttribute('aria-label'), button.textContent].join(' '))) return fail();
     document.addEventListener('click', exported, true);
     button.click();

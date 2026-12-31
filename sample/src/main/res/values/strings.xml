@@ -13,6 +13,7 @@
     <string name="available">已下载</string>
     <string name="saved_date">%1$s 保存</string>
     <string name="choose_city">选择城市</string>
+    <string name="mileage_km">%1$d 公里</string>
     <string name="city_picker_title">%1$s，切换城市</string>
     <string name="map_label">%1$s地铁线路图</string>
     <string name="map_gestures">双指缩放，轻点地图隐藏按钮</string>
@@ -43,6 +44,9 @@
     <string name="project_page">在 GitHub 查看项目</string>
     <string name="gesture_help">看图时可双击放大，双指缩放。轻点地图可隐藏或显示按钮。</string>
     <string name="manual_open">在官网手动保存</string>
+    <string name="backup_map">使用%1$s的备用图</string>
+    <string name="backup_source">来源 · %1$s（%2$s）</string>
+    <string name="backup_manual">在%1$s手动保存</string>
     <string name="request_map">正在获取%1$s线路图</string>
     <string name="source_site">来源 · %1$s</string>
     <string name="failed_title">暂时无法获取线路图</string>

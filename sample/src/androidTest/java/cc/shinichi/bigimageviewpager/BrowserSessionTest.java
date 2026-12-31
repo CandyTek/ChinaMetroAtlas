@@ -3,6 +3,7 @@ package cc.shinichi.bigimageviewpager;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
 import android.os.SystemClock;
 import android.view.accessibility.AccessibilityNodeInfo;
 import android.system.Os;
@@ -39,7 +40,7 @@ public final class BrowserSessionTest {
         File data = temp.getRoot();
         File[] retained = {
                 create("files/maps/guangzhou.img"), create("files/subway-map.img"),
-                create("no_backup/map-strategies.json"), create("shared_prefs/map-rules.xml"),
+                create("no_backup/" + CityCatalog.FILE), create("shared_prefs/map-rules.xml"),
                 create("shared_prefs/user.xml"), create("databases/user.db"),
                 create("cache/rc-updater/update.apk"), create("files/other.part"),
                 create("files/map-render-saved.img")
@@ -74,6 +75,33 @@ public final class BrowserSessionTest {
         assertFalse(skia.exists());
         assertEquals(1L, compiled.length());
         assertEquals(1L, unrelated.length());
+    }
+
+    /** Opt in with -e liveQingdao true. A real HTML response simulates a stale image URL. */
+    @Test public void failedDirectImageFallsBackToOfficialPage() throws Exception {
+        org.junit.Assume.assumeTrue("true".equals(InstrumentationRegistry.getArguments().getString("liveQingdao")));
+        City original = App.strategies(app).catalog().get("qingdao");
+        City test = new City(new JSONObject(original.scriptConfig)
+                .put("id", "test_qd_fallback").put("sourceUrl", original.homeUrl()));
+        File map = MapStorage.mapFile(app, test);
+        assertFalse("A previous test map already exists", map.exists());
+        File profile = new File(app.getApplicationInfo().dataDir, "app_webview");
+        try (ActivityScenario<MainActivity2> scenario = ActivityScenario.launch(MainActivity2.class)) {
+            scenario.onActivity(activity -> activity.startActivityForResult(new Intent(activity, UpdateMapActivity.class)
+                    .putExtra("city", test.scriptConfig), 1));
+            long deadline = SystemClock.elapsedRealtime() + 65_000;
+            while (!map.exists() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100);
+            assertTrue("No map from the official homepage", map.isFile());
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(map.getAbsolutePath(), bounds);
+            assertTrue(bounds.outWidth >= 800 && bounds.outHeight >= 600);
+            android.util.Log.i("MapTest", "Qingdao fallback " + bounds.outWidth + "x" + bounds.outHeight
+                    + " bytes=" + map.length());
+            deadline = SystemClock.elapsedRealtime() + 10_000;
+            while (profile.exists() && SystemClock.elapsedRealtime() < deadline) SystemClock.sleep(100);
+            assertFalse("WebView profile left behind", profile.exists());
+        } finally { map.delete(); }
     }
 
     @Test public void viewerCannotCleanWhileBrowserOwnsSession() throws Exception {

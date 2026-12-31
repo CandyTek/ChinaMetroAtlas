@@ -1,0 +1,226 @@
+{
+  "schema": 2,
+  "version": 2,
+  "cities": [
+    {
+      "id": "beijing",
+      "label": "北京",
+      "mileageKm": 935,
+      "sourceUrl": "https://www.bjmoa.cn/viewPhoto_343.html",
+      "mode": "page",
+      "selector": "#xlthtml img, .docs-pictures img"
+    },
+    {
+      "id": "shanghai",
+      "label": "上海",
+      "mileageKm": 901,
+      "sourceUrl": "https://service.shmetro.com/skin/map/shmetro-map.jpg",
+      "mode": "direct"
+    },
+    {
+      "id": "guangzhou",
+      "label": "广州",
+      "mileageKm": 780,
+      "sourceUrl": "https://cs.gzmtr.com/",
+      "mode": "page",
+      "section": ".section",
+      "heading": ".section_title",
+      "keywords": "线网,线路",
+      "link": "a.lnk_dl[href]",
+      "selector": "img"
+    },
+    {
+      "id": "chengdu",
+      "label": "成都",
+      "mileageKm": 696,
+      "sourceUrl": "https://www.chengdurail.com/ckfw/xlt.htm",
+      "mode": "page",
+      "selector": ".lineMap img"
+    },
+    {
+      "id": "shenzhen",
+      "label": "深圳",
+      "mileageKm": 642,
+      "sourceUrl": "https://www.szmc.net/shentieyunying/yunyingfuwu/szsgdjtyyxlwlt/",
+      "mode": "page",
+      "selector": ".tablenews img, .viewer_R img"
+    },
+    {
+      "id": "chongqing",
+      "label": "重庆",
+      "mileageKm": 627,
+      "sourceUrl": "https://www.cqmetro.cn/yyt/",
+      "mode": "page",
+      "selector": "img.line-main-image"
+    },
+    {
+      "id": "wuhan",
+      "label": "武汉",
+      "mileageKm": 581,
+      "sourceUrl": "https://www.wuhanrt.com/metro-operation.html",
+      "mode": "embedded",
+      "frame": "iframe[src*=\"whrtMap\"], iframe[src*=\"index-subway-line\"]",
+      "exportButton": ".map-download button",
+      "property": "metroLineDownloadUrl"
+    },
+    {
+      "id": "nanjing",
+      "label": "南京",
+      "mileageKm": 567,
+      "sourceUrl": "https://www.njmetro.com.cn/njdtweb/dtweb/images/map_new.jpg",
+      "mode": "direct"
+    },
+    {
+      "id": "hangzhou",
+      "label": "杭州",
+      "mileageKm": 531,
+      "sourceUrl": "https://www.hzmetro.com/map.aspx#/operation/networkMap",
+      "mode": "render",
+      "selector": "svg.subway-content",
+      "renderer": "svg",
+      "frame": "iframe[src*=\"subway\"], iframe[src*=\"map\"], iframe[src*=\"line\"]"
+    },
+    {
+      "id": "xian",
+      "label": "西安",
+      "mileageKm": 424,
+      "sourceUrl": "https://www.xianrail.com/metroRoute",
+      "mode": "api",
+      "endpoint": "https://www.xianrail.com/metro-project.json",
+      "renderer": "network",
+      "recordsKey": "data",
+      "contentKey": "content",
+      "imageKey": "filePath",
+      "selector": "#bigImg"
+    },
+    {
+      "id": "ningbo",
+      "label": "宁波",
+      "mileageKm": 417,
+      "sourceUrl": "http://www.nbmetro.com/fast-track.php",
+      "mode": "render",
+      "selector": "div.mian.por",
+      "renderer": "parent"
+    },
+    {
+      "id": "tianjin",
+      "label": "天津",
+      "mileageKm": 415,
+      "sourceUrl": "https://www.tjgdjt.com/channels/19.html",
+      "mode": "article",
+      "articles": ".rcyj li a[href*=\"/contents/19/\"]",
+      "selector": ".document-content img"
+    },
+    {
+      "id": "zhengzhou",
+      "label": "郑州",
+      "mileageKm": 415,
+      "sourceUrl": "https://api.zzmetro.com/lines/map",
+      "homeUrl": "https://www.zzmetro.com/list/26",
+      "mode": "render",
+      "selector": "div#station-ele",
+      "renderer": "routes"
+    },
+    {
+      "id": "qingdao",
+      "label": "青岛",
+      "mileageKm": 374,
+      "sourceUrl": "https://www.qd-metro.com/images/bigmap.jpg",
+      "homeUrl": "https://www.qd-metro.com/",
+      "mode": "direct",
+      "selector": "#viewer > img"
+    },
+    {
+      "id": "suzhou",
+      "label": "苏州",
+      "mileageKm": 352,
+      "sourceUrl": "https://www.sz-mtr.com/images/%E8%8B%8F%E5%B7%9E%E8%BD%A8%E9%81%93%E4%BA%A4%E9%80%9A%E8%B7%AF%E7%BA%BF%E5%9B%BE.jpg",
+      "mode": "direct"
+    },
+    {
+      "id": "hefei",
+      "label": "合肥",
+      "mileageKm": 312,
+      "sourceUrl": "https://www.hfgdjt.com/#/listContentTMPL?classId=58&parentId=53&classType=list&activeIndex=3",
+      "mode": "manual",
+      "selector": ".rich-text-contents img.wscnph",
+      "hint": "长按下方线路图保存。找不到时，在“运营服务”中选择“轨道网络图”。"
+    },
+    {
+      "id": "changsha",
+      "label": "长沙",
+      "mileageKm": 250,
+      "sourceUrl": "https://www.hncsmtr.com/webapp/dt/yyt.jsp",
+      "mode": "page",
+      "selector": ".xwyyt img",
+      "imageSource": "first"
+    },
+    {
+      "id": "hongkong",
+      "label": "香港",
+      "mileageKm": 241,
+      "sourceUrl": "https://www.mtr.com.hk/archive/ch/services/routemap.pdf",
+      "mode": "pdf"
+    },
+    {
+      "id": "dalian",
+      "label": "大连",
+      "mileageKm": 237,
+      "sourceUrl": "https://www.dltransgrp.com/",
+      "mode": "render",
+      "frame": "iframe#ditie",
+      "selector": "svg#zoomable",
+      "renderer": "svg",
+      "readySelector": "text"
+    },
+    {
+      "id": "jinan",
+      "label": "济南",
+      "mileageKm": 234,
+      "sourceUrl": "https://www.jngdjt.cn/index.php?m=content&c=index&a=lists&catid=108",
+      "mode": "article",
+      "articles": ".headingNews .hdNews h2 a[href]",
+      "keywords": "线路图,线网图",
+      "selector": ".headingNews .show_text img",
+      "imageSource": "first"
+    },
+    {
+      "id": "shenyang",
+      "label": "沈阳",
+      "mileageKm": 217,
+      "sourceUrl": "https://www.symtc.com/",
+      "mode": "render",
+      "menuSelector": ".sub-nav-h a",
+      "menuText": "行程查询",
+      "frame": "iframe[src*=\"/ckfw/pathQuery\"]",
+      "selector": ".canvas-container > canvas",
+      "renderer": "canvas"
+    },
+    {
+      "id": "fuzhou",
+      "label": "福州",
+      "mileageKm": 217,
+      "sourceUrl": "https://www.fzmtr.com/xlcx",
+      "mode": "render",
+      "selector": ".line-network-map .mid-2",
+      "renderer": "labels",
+      "labels": ".label .label-text"
+    },
+    {
+      "id": "changchun",
+      "label": "长春",
+      "mileageKm": 202,
+      "sourceUrl": "http://www.ccqg.com/",
+      "mode": "page",
+      "selector": "img",
+      "imageSource": "network",
+      "backup": {
+        "provider": "高德地图",
+        "sourceUrl": "https://amap-pc-ssr.amap.com/ssr/subway/changchun-2201",
+        "mode": "embedded",
+        "readySelector": "svg#subway-svg text",
+        "exportButton": "#subway_download"
+      }
+    }
+  ]
+}
