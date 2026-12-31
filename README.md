@@ -40,7 +40,7 @@
 | 渲染 PDF | 香港使用[港铁线路图](https://www.mtr.com.hk/archive/ch/services/routemap.pdf)首页，保存为 WebP |
 | 官网长按保存 | 合肥，入口在运营服务的轨道网络图 |
 
-长春优先访问[长春轨道交通官网](http://www.ccqg.com/)。官网超时或加载缓慢时，点 **使用高德地图的备用图** 可以保存[高德地图公开导出的长春线网图](https://amap-pc-ssr.amap.com/ssr/subway/changchun-2201)。只有主动点选才会访问备用来源。
+长春优先下载[长春轨道交通官网](http://www.ccqg.com/)首页“运营线路”里的原图。官网加载超过 6 秒或获取失败时，可点 **使用高德地图的备用图** 保存[高德地图导出的长春线网图](https://amap-pc-ssr.amap.com/ssr/subway/changchun-2201)。只有主动点选才会访问高德。两种来源共用一份离线地图，更新失败时保留原图。
 
 ## 构建与验证
 

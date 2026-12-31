@@ -3,6 +3,7 @@ package cc.shinichi.bigimageviewpager;
 import android.app.Instrumentation;
 import android.content.Context;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Point;
 import android.graphics.Rect;
 import android.net.Uri;
@@ -12,6 +13,7 @@ import androidx.test.platform.app.InstrumentationRegistry;
 
 import org.junit.Test;
 
+import java.io.File;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -21,8 +23,40 @@ import cc.shinichi.library.view.subsampling.SubsamplingScaleImageView;
 import cc.shinichi.library.view.subsampling.decoder.ImageRegionDecoder;
 
 import static org.junit.Assert.*;
+import static org.junit.Assume.assumeTrue;
 
 public final class ViewerTest {
+    /** Opt in for small maps such as Changchun's progressive JPEG, which has no band index. */
+    @Test public void installedMapTilesMatchFullDecode() throws Exception {
+        String id = InstrumentationRegistry.getArguments().getString("compareOriginal");
+        assumeTrue(id != null);
+        Context app = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        City city = App.strategies(app).catalog().get(id);
+        assertEquals(id, city.id);
+        File file = MapStorage.mapFile(app, city);
+        MapRegionDecoder viewer = new MapRegionDecoder();
+        try {
+            Point size = viewer.init(app, Uri.fromFile(file));
+            assertTrue("Use a small map for the full reference bitmap", (long) size.x * size.y < 12_000_000L);
+            Bitmap full = BitmapFactory.decodeFile(file.getPath());
+            assertNotNull(full);
+            try {
+                assertEquals(new Point(full.getWidth(), full.getHeight()), size);
+                int edge = MapTileCache.EDGE;
+                for (int y = 0; y < size.y; y += edge) {
+                    for (int x = 0; x < size.x; x += edge) {
+                        Rect rect = new Rect(x, y, Math.min(x + edge, size.x), Math.min(y + edge, size.y));
+                        Bitmap expected = Bitmap.createBitmap(full, x, y, rect.width(), rect.height());
+                        Bitmap actual = viewer.decodeRegion(rect, 1);
+                        assertTrue(id + " " + rect, expected.sameAs(actual));
+                        expected.recycle();
+                        actual.recycle();
+                    }
+                }
+            } finally { full.recycle(); }
+        } finally { viewer.recycle(); }
+    }
+
     @Test public void replacingMapNeverWaitsForOldTileOrShowsItsResult() throws Exception {
         Instrumentation instrumentation = InstrumentationRegistry.getInstrumentation();
         CountDownLatch started = new CountDownLatch(1);

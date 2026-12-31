@@ -4,6 +4,8 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const assets = path.resolve(__dirname, '../../main/assets');
+const finder = fs.readFileSync(path.join(assets, 'find-map.js'), 'utf8');
+const catalog = JSON.parse(fs.readFileSync(path.join(assets, 'map-strategies-v2.json'), 'utf8'));
 const renderer = fs.readFileSync(path.join(assets, 'render-map.js'), 'utf8');
 const exporter = fs.readFileSync(path.join(assets, 'export-map.js'), 'utf8');
 const prepare = fs.readFileSync(path.join(assets, 'prepare-map-capture.js'), 'utf8');
@@ -53,6 +55,31 @@ const vendor = fs.readFileSync(path.join(assets, 'vendor/html2canvas-1.4.1.min.j
             frameId: frame.id,
             html: '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><body></body>'
         });
+        // A detached document exercises the actual CSS selector without loading any images.
+        const changchun = catalog.cities.find(city => city.id === 'changchun');
+        const findChangchun = finder.replace('__CONFIG__', () => JSON.stringify(changchun));
+        const locate = await evaluate(`(function(document) {
+            document.head.innerHTML = '<base href="http://www.ccqg.com/">';
+            document.body.innerHTML = '<img alt="运营线网突破200公里" src="news.png">' +
+                '<div class="n-route"><div class="nr-pic"><img class="img" src="uploads/map.png">' +
+                '<img class="zoomImg" alt="运营线路" src="zoom.png"></div></div>';
+            function find() { return ${findChangchun} }
+            var original = document.querySelector('img.img');
+            var initial = find();
+            original.removeAttribute('class');
+            original.alt = '运营线路';
+            original.src = '/uploads/replacement.jpg';
+            var updated = find();
+            original.remove();
+            return [initial, updated, find()];
+        })(document.implementation.createHTMLDocument(''))`);
+        assert.deepEqual(locate, [
+            {type:'download', url:'http://www.ccqg.com/uploads/map.png'},
+            {type:'download', url:'http://www.ccqg.com/uploads/replacement.jpg'},
+            null
+        ]);
+        console.log('PASS Changchun selects the original image and ignores news and zoom copies');
+
         await evaluate(vendor);
         await evaluate(`document.body.innerHTML = '<svg class="subway-content" xmlns="http://www.w3.org/2000/svg" width="1200" height="900" style="font:12px sans-serif"><rect width="1200" height="900" fill="white"/><path d="M40 180H1100V800" stroke="red" stroke-width="6" fill="none"/><g transform="translate(900 180)"><rect width="42" height="20" fill="blue"/><text x="21" y="10" dy="4" text-anchor="middle" fill="white">N线</text></g></svg>';
             window.originalMap = document.querySelector('svg');

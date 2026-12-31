@@ -1,6 +1,6 @@
 {
   "schema": 2,
-  "version": 2,
+  "version": 3,
   "cities": [
     {
       "id": "beijing",
@@ -212,8 +212,8 @@
       "mileageKm": 202,
       "sourceUrl": "http://www.ccqg.com/",
       "mode": "page",
-      "selector": "img",
-      "imageSource": "network",
+      "selector": ".n-route .nr-pic > img.img, .n-route img[alt=\"运营线路\"]:not(.zoomImg)",
+      "imageSource": "first",
       "backup": {
         "provider": "高德地图",
         "sourceUrl": "https://amap-pc-ssr.amap.com/ssr/subway/changchun-2201",

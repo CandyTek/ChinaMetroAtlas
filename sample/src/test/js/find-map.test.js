@@ -87,7 +87,6 @@ check(find(jinan, {'.show_text img':[image(''),image('hours.png')]}), null);
 check(find(jinan, {'h2 a':headlines,'.show_text img':[wrapped]}, {location:{href:'current'}}),
     {type:'download', url:'map.png'});
 
-const changchun = {mode:'page', selector:'img', imageSource:'network'};
 const alternative = {mode:'embedded', readySelector:'svg#subway-svg text', exportButton:'#subway_download'};
 const roleButton = node({tagName:'DIV',textContent:'下载',getAttribute:k => k==='role'?'button':null});
 check(find(alternative, {'#subway_download':[roleButton]}), null);
@@ -95,17 +94,19 @@ check(find(alternative, {'#subway_download':[roleButton],'svg#subway-svg text':[
     {type:'export',selector:'#subway_download'});
 check(find(alternative, {'#subway_download':[node({tagName:'DIV',textContent:'下载'})],'svg#subway-svg text':[{}]}), null);
 check(find(alternative, {'#subway_download':[node({tagName:'BUTTON',textContent:'登录'})],'svg#subway-svg text':[{}]}), null);
+// Keep the older network heuristic covered. The current Changchun rule uses real DOM tests.
+const network = {mode:'page', selector:'img', imageSource:'network'};
 const large = (src,props={}) => node({src,naturalWidth:2500,naturalHeight:1800,...props});
 const unrelated = [large('banner.jpg'),large('news.jpg'),large('logo.jpg'),large('ad.jpg',{alt:'海报'}),image('icon.png')];
-check(find(changchun, {img:unrelated}), null);
-check(find(changchun, {img:[...unrelated,large('a.jpg'),large('b.jpg')]}), null);
-check(find(changchun, {img:[...unrelated,large('a.jpg'),large('a.jpg')]}), {type:'download',url:'a.jpg'});
-check(find(changchun, {img:[large('a.jpg'),node({src:'b.jpg',complete:false})]}), null);
-check(find(changchun, {img:[...unrelated,large('a.jpg'),node({src:'b.jpg',alt:'长春轨道交通线网图'})]}),
+check(find(network, {img:unrelated}), null);
+check(find(network, {img:[...unrelated,large('a.jpg'),large('b.jpg')]}), null);
+check(find(network, {img:[...unrelated,large('a.jpg'),large('a.jpg')]}), {type:'download',url:'a.jpg'});
+check(find(network, {img:[large('a.jpg'),node({src:'b.jpg',complete:false})]}), null);
+check(find(network, {img:[...unrelated,large('a.jpg'),node({src:'b.jpg',alt:'长春轨道交通线网图'})]}),
     {type:'download',url:'b.jpg'});
-check(find(changchun, {img:[large('a.jpg'),node({src:'c.jpg',parentNode:{textContent:'线路图'}})]}),
+check(find(network, {img:[large('a.jpg'),node({src:'c.jpg',parentNode:{textContent:'线路图'}})]}),
     {type:'download',url:'c.jpg'});
-check(find(changchun, {img:[node({src:'thumb.jpg',getAttribute:a=>a==='data-original'?'xlt.png':null})]}),
+check(find(network, {img:[node({src:'thumb.jpg',getAttribute:a=>a==='data-original'?'xlt.png':null})]}),
     {type:'download',url:'xlt.png'});
 
 const dalian = {mode:'render', renderer:'svg', selector:'svg#zoomable', frame:'iframe#ditie', readySelector:'text'};

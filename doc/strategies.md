@@ -65,7 +65,7 @@
 
 | `mode` | 字段与处理顺序 |
 | --- | --- |
-| `page` | `link` 指定下载链接，`selector` 指定图片，至少填一个。优先下载链接，再看图片的外层原图链接、懒加载地址与实际地址。可用 `section` 限定区域，配合 `heading`、逗号分隔的 `keywords` 筛选标题 |
+| `page` | `link` 指定下载链接，`selector` 指定图片，至少填一个。优先下载链接，再看图片的外层原图链接、懒加载地址与实际地址。可用 `section` 限定区域，配合 `heading`、逗号分隔的 `keywords` 筛选标题。设置 `imageSource` 为 `first` 可直接取第一张匹配图，为 `network` 则按线网标识和尺寸筛选 |
 | `api` | `endpoint` 为 HTTPS 元数据地址，`recordsKey`、`contentKey`、`imageKey` 分别指定记录数组、正文和后备图片字段。接口应将最新文章放在第一条。西安还配置了 `renderer: network`，支持官方线路坐标数据 |
 | `embedded` | 用 `frame` 指定嵌入页，再填 `property`、`selector`、`link` 或 `exportButton`。如当前页已有 PNG 下载按钮，可只填 `exportButton`，还可用 `readySelector` 等待地图内容出现 |
 | `article` | `articles` 选择文章链接，可用逗号分隔的 `keywords` 筛选标题，按附近日期取最新文章。用 `selector` 选择正文图片。可配 `link` 或 `imageSource` |
@@ -80,7 +80,8 @@
 - 青岛优先使用官网大图直链，失效时在官网首页匹配 `#viewer > img`。第二次也失败时保留旧地图。
 - 杭州和大连使用 `svg`。大连从 `iframe#ditie` 进入 `svg#zoomable`，连同指南针、图例等外部图片一起导出。郑州用 `routes` 和 `div#station-ele`，宁波用 `parent` 和 `div.mian.por` 保留父元素背景。普通网页元素可用 `dom`。
 - 沈阳用 `canvas`。在官网点击“行程查询”，进入查询页后，按网页重绘的范围缩放，包含屏幕外的站点。福州用 `labels`，配置 `labels` 选择站名，把隐藏的桌面版底图、图标和多行文字一起导出。
-- 长春的 `"imageSource": "network"` 优先识别带线网标识的图片。缺少标识且有多张大图符合时，交给用户选择。`backup` 可提供一个带 `provider` 名称的 HTTPS 备用来源，沿用主城市的标识、名称和里程，禁止嵌套。主站加载 6 秒或获取失败时显示备用按钮，只有用户点选才打开备用站。当前备用图由[高德地图页面](https://amap-pc-ssr.amap.com/ssr/subway/changchun-2201)的下载按钮生成，保留来源标识。删除备用入口可在更新表单中填写 `{"backup":null}`。
+- 长春从官网首页“运营线路”区域匹配 `.n-route .nr-pic > img.img`，也可按该区域内的 `alt="运营线路"` 识别原图，排除放大插件的 `.zoomImg` 副本和新闻配图。使用 `"imageSource": "first"`，直接读取图片地址，文件名变化后仍能取到新图。自动获取时 WebView 不加载首页图片。
+- `backup` 可提供一个带 `provider` 名称的 HTTPS 备用来源，沿用主城市的标识、名称和里程，禁止嵌套。主站加载 6 秒或获取失败时显示备用按钮，只有用户点选才打开备用站。长春的备用图由[高德地图页面](https://amap-pc-ssr.amap.com/ssr/subway/changchun-2201)的下载按钮生成，保留来源标识。删除备用入口可在更新表单中填写 `{"backup":null}`。
 
 网页提取、渲染和导出使用 APK 内的脚本。GitHub 只提供数据。网页渲染通常最多 1200 万像素，低内存设备最多 300 万像素。PDF 上限为 2400 万像素，低内存设备最多 400 万像素，再按可用内存调整。两类渲染的最长边均不超过 8192 像素。原图下载和网页自带的 PNG 导出不受此渲染上限限制。
 
@@ -112,6 +113,8 @@ adb -s $device shell am instrument -w $runner
 adb -s $device shell am instrument -w -e liveQingdao true -e class 'cc.shinichi.bigimageviewpager.BrowserSessionTest#failedDirectImageFallsBackToOfficialPage' $runner
 # 已下载广州、上海、成都三张地图时，额外逐像素对比原图与内存分区解码结果
 adb -s $device shell am instrument -w -e compare guangzhou:shanghai:chengdu -e class cc.shinichi.bigimageviewpager.MapBandsTest $runner
+# 长春官网的渐进式 JPEG 走原图解码。仅对小于 1200 万像素的图片逐块对比查看器和整图解码结果
+adb -s $device shell am instrument -w -e compareOriginal changchun -e class cc.shinichi.bigimageviewpager.ViewerTest $runner
 $bench = 'cc.shinichi.bigimageviewpager.ZoomBenchmark'
 adb -s $device shell am instrument -w -e class $bench $runner
 adb -s $device shell am instrument -w -e levels true -e class $bench $runner
@@ -124,7 +127,9 @@ adb -s $device logcat -d -s MetroBench:I
 
 在 Android 13 测试机上，青岛直链和首页提取均得到 6804 × 4044 的图片。长沙、济南、青岛原图与官网文件的 SHA-256 分别一致。香港 PDF 输出 5968 × 4021 的无损 WebP，约 1.59 MiB。香港从全图放到最大 6 次，可见区域全部清晰耗时 312 到 334 毫秒，含 280 毫秒动画。
 
-同一次验证中，大连、沈阳和福州的 PNG 分别为 3782 × 3172、3645 × 3291 和 4028 × 2956。长春官网当时连接超时，测试了页面识别样例和手动选择高德备用图的流程，备用 PNG 为 5842 × 5371。上述八张地图共占 17460 KiB，应用私有目录为 17500 KiB，含调试测试的偏好文件。数字使用下文的 `du` 命令统计，具体占用随网站和设备变化。
+同一次验证中，大连、沈阳和福州的 PNG 分别为 3782 × 3172、3645 × 3291 和 4028 × 2956。长春官网当时连接超时，手动选择高德备用图得到 5842 × 5371 的 PNG。上述八张地图共占 17460 KiB，应用私有目录为 17500 KiB，含调试测试的偏好文件。数字使用下文的 `du` 命令统计，具体占用随网站和设备变化。
+
+单独验证长春时，在 Android 13 测试机上先下载高德备用图，再用缓存的官网首页和原图重放更新流程。应用只请求了一次线路图。官网缓存图的扩展名是 `.png`，实际为 3303 × 3256 的渐进式 JPEG。保存文件与缓存原图的 SHA-256 一致，查看器的 25 个图块与整图解码结果逐像素一致。更新后只保留一份长春地图，WebView 配置目录已清理。模拟原图返回 HTTP 404 时，旧图保留，仍可选择高德。
 
 ### 1.6 升级到存储优化版的历史验证
 
