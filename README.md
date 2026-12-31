@@ -3,7 +3,7 @@
 </h1>
 
 <p align="center">
-  <strong>23 座城市</strong> · <strong>277 KB</strong> · Android 5.0+
+  <strong>23 座城市</strong> · <strong>281 KB</strong> · Android 5.0+
 </p>
 
 <p align="center">
@@ -21,7 +21,7 @@
   <img src="doc/02.webp" width="31%" alt="双击放大广州地铁线路图，查看站名和换乘线路" />&nbsp;
   <img src="doc/03.webp" width="31%" alt="深色模式下的设置页，可切换外观主题、管理地图规则和应用更新" />
   <br />
-  <sub>开发版预览 · 正式版 1.7 暂不含新图标、悬浮工具栏和深色主题</sub>
+  <sub>1.8 新增悬浮工具栏和深色主题，线路图保留原色</sub>
 </p>
 
 - **出发前**，选好城市，下载线路图。每城只存一张图，无需存储权限。

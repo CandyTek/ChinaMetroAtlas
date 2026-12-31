@@ -4,7 +4,7 @@
 
 ## 规则兼容性
 
-1.7 使用[第二版规则](../sample/src/main/assets/map-strategies-v2.json)。1.6 只能解析[第一版规则](../sample/src/main/assets/map-strategies.json)，继续在原地址读取。第二版增加里程、PDF、网页渲染方式和备用图，旧版应用需要先升级一次才能使用。APK 内只打包对应的规则文件。
+从 1.7 起使用[第二版规则](../sample/src/main/assets/map-strategies-v2.json)。1.6 只能解析[第一版规则](../sample/src/main/assets/map-strategies.json)，继续在原地址读取。第二版增加里程、PDF、网页渲染方式和备用图，旧版应用需要先升级一次才能使用。APK 内只打包对应的规则文件。
 
 升级时保留各城市已下载的地图和自动同步开关，删除旧的规则缓存，重新计算检查时间。已发布的 1.6 不会因为第二版规则上线而收到无法解析的字段。
 
@@ -112,7 +112,7 @@ node --test tools/update-strategy.test.js
 
 ## 发布 APK
 
-正式版使用 `com.xiaoming.gzmetro` 和原应用的签名证书。每次发布递增 `versionCode`，让标签与 `versionName` 一致。1.7 的版本号为 `7`，对应标签 `1.7`。调试包使用不同包名，仅用于测试。
+正式版使用 `com.xiaoming.gzmetro` 和原应用的签名证书。每次发布递增 `versionCode`，让标签与 `versionName` 一致。1.8 的版本号为 `8`，对应标签 `1.8`。调试包使用不同包名，仅用于测试。
 
 在项目根目录用 PowerShell 构建。将 `$keyStore` 和 `$previousApk` 指向本地签名文件和上一版正式 APK，按提示输入密码。密钥库包含多把密钥时，用 `-KeyAlias` 指定别名。
 
@@ -121,7 +121,7 @@ node --test tools/update-strategy.test.js
 .\tools\sign-release.ps1 -KeyStore $keyStore -PreviousApk $previousApk
 ```
 
-[签名脚本](../tools/sign-release.ps1) 默认使用 Android SDK Build Tools 35.0.0，先对齐再签名，校验签名、对齐和上一版证书后输出 `build/dist/v1.7/sample-release.apk`。其他版本使用对应版本号的目录。上传 GitHub Release 前核对应用 ID、版本和文件名。不要将密钥库或密码提交到仓库。
+[签名脚本](../tools/sign-release.ps1) 默认使用 Android SDK Build Tools 35.0.0，先对齐再签名，校验签名、对齐和上一版证书后输出 `build/dist/v1.8/sample-release.apk`。其他版本使用对应版本号的目录。上传 GitHub Release 前核对应用 ID、版本和文件名。不要将密钥库或密码提交到仓库。
 
 RC Updater 采用 `lite` 单版本和 `universal` 架构，按发布资源的文件名、大小和 SHA-256 选包。若启用备用清单，需在最新正式版附件中额外提供符合 [RC Updater 说明](https://github.com/CandyTek/github-rc-updater-android/blob/main/README_zh.md) 的 `updates.json`。它与地图规则是两个不同的文件。
 
@@ -148,6 +148,10 @@ adb -s $device logcat -d -s MetroBench:I
 ```
 
 测速从全图开始，轮流选择中心和偏离中心的位置，记录动画开始到目标倍率下所有可见图块就绪的耗时。每次包含 280 毫秒动画。使用 `-e levels true` 可测连续放大的各个倍率。全图首次显示时间单独记录为 `overview`。没有已下载地图时会跳过测速。
+
+### 1.8 覆盖升级验证
+
+在 Android 5.0.2 和 Android 15 模拟器上安装正式版 1.7，下载上海线路图，再用同一证书签名的 1.8 覆盖安装。两台设备的首次安装时间均未改变，重启应用后直接显示原有的上海线路图。
 
 ### 23 城版的设备验证
 
